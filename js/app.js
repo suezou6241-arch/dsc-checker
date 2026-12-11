@@ -473,29 +473,42 @@ function submitForm(ev) {
   form.editingId = null;
   form.datetime = nowLocal();
   resetValues();
-  const advanced = advanceTarget(round, entry, targets);
-  state.ui = { ...state.ui, round, sheet: form.sheet, viewRound: round, phase };
+  const advanced = advanceTarget(round, entry, phase);
+  state.ui = { ...state.ui, round, sheet: form.sheet, viewRound: round, phase: form.phase };
   persist();
   showError('');
   renderAll();
   const label = phase === 'both' ? '' : `${phase}投目を`;
-  toast(`${label}保存しました${advanced ? '' : `（全シート${phase === 'both' ? '' : `の${phase}投目`}が入力済みです）`}`);
+  toast(`${label}保存しました${advanced ? '' : '（すべて入力済みです）'}`);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-/** 保存した次に入力するシート・色を選ぶ。入力する投目がまだ空の枠を、シート順→色順で循環して探す。 */
-function advanceTarget(round, entry, targets) {
-  const lacks = (sheet, color) => {
-    const e = findEntry(round, sheet, color);
-    return !e || targets.some((i) => !e.throws[i - 1]);
+/**
+ * 保存した次に入力する枠（色・シート・投目）を選ぶ。
+ * 1投目/2投目の入力では、色ごとに「1投目 A→最後のシート、2投目 最後のシート→A」の順（例: 赤ABCDEEDCBA、黄ABCDEEDCBA）。
+ * 現在位置から順に進み、未入力の最初の枠へ移る。投目が変わるときは「入力する投」も切り替える。
+ * 1・2投目まとめて入力する場合は、シート順→色順。
+ */
+function advanceTarget(round, entry, phase) {
+  const sheets = sheetsFor(round);
+  const slot = (sheet, color, ph) => ({ sheet, color, phase: ph, idxs: ph === 'both' ? [1, 2] : [Number(ph)] });
+  const slots = phase === 'both'
+    ? sheets.flatMap((s) => COLORS.map((c) => slot(s, c, 'both')))
+    : COLORS.flatMap((c) => [
+      ...sheets.map((s) => slot(s, c, '1')),
+      ...[...sheets].reverse().map((s) => slot(s, c, '2')),
+    ]);
+  const lacks = (x) => {
+    const e = findEntry(round, x.sheet, x.color);
+    return !e || x.idxs.some((i) => !e.throws[i - 1]);
   };
-  const slots = sheetsFor(round).flatMap((s) => COLORS.map((c) => [s, c]));
-  const at = slots.findIndex(([s, c]) => s === entry.sheet && c === entry.color);
-  for (let k = 1; k < slots.length; k++) {
-    const [s, c] = slots[(at + k) % slots.length];
-    if (lacks(s, c)) {
-      form.sheet = s;
-      form.color = c;
+  const at = slots.findIndex((x) => x.sheet === entry.sheet && x.color === entry.color && x.phase === phase);
+  for (let k = 1; k <= slots.length; k++) {
+    const next = slots[(at + k) % slots.length];
+    if (lacks(next)) {
+      form.sheet = next.sheet;
+      form.color = next.color;
+      form.phase = next.phase;
       return true;
     }
   }
