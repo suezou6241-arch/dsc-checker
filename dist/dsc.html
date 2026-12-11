@@ -270,6 +270,12 @@ button:disabled { opacity: .5; }
         <label for="tournamentName">大会名</label>
         <input type="text" id="tournamentName" maxlength="60" autocomplete="off" placeholder="例: 第〇回〇〇カップ">
         <p class="hint">入力タブの上部にタイトルとして表示されます。空欄なら表示しません。</p>
+        <span class="label">チーム名の入力枠</span>
+        <div class="seg" id="teamNameSeg" role="group" aria-label="チーム名の入力枠">
+          <button type="button" data-value="on">あり</button>
+          <button type="button" data-value="off">なし</button>
+        </div>
+        <p class="hint">「なし」にすると入力タブのチーム名欄を隠します。入力済みのチーム名は結果に表示されます。</p>
         <label for="maxRounds">ラウンド数（最大）</label>
         <input type="text" id="maxRounds" inputmode="numeric" autocomplete="off">
         <p class="hint">入力タブのラウンド選択が Round 1 〜 Round N になります（1〜50）。</p>
@@ -282,6 +288,13 @@ button:disabled { opacity: .5; }
           <input type="text" id="newSheet" maxlength="3" autocomplete="off" placeholder="追加するシート名 (例: G)" aria-label="追加するシート名">
           <button type="button" id="addSheet" class="secondary">追加</button>
         </div>
+      </div>
+
+      <div class="panel">
+        <h2>実測値への加算</h2>
+        <label for="offset">各投の実測値に加算する値 (cm)</label>
+        <input type="text" id="offset" inputmode="decimal" autocomplete="off">
+        <p class="hint">判定と合計値は「実測値 + この値」を各投で足して算出します（既定 14.2）。0 で加算なし。保存済みの実測値は変わらず、変更すると入力済みの結果も再計算されます。</p>
       </div>
 
       <div class="panel">
@@ -342,6 +355,10 @@ const COLOR_LABEL = { Red: '赤', Yellow: '黄' };
 /** 4フィート円（直径 121.92cm）の半径 cm */
 const DEFAULT_RADIUS = 60.96;
 
+/** 各投の実測値に加算する値（cm）の既定値と上限 */
+const DEFAULT_OFFSET = 14.2;
+const OFFSET_LIMIT = 50;
+
 /** ラウンド数（管理タブで指定）の既定値と上限 */
 const DEFAULT_MAX_ROUNDS = 10;
 const MAX_ROUNDS_LIMIT = 50;
@@ -391,9 +408,13 @@ function twoPointDistance(a, b, r = DEFAULT_RADIUS) {
   return Math.round(Math.hypot(x, y) * 10) / 10;
 }
 
-/** エントリの集計値（tenths）。 */
-function summarize(entry) {
-  const tenths = entry.throws.map((t) => toTenths(t.value));
+/**
+ * エントリの集計値（tenths）。offsetCm は各投の実測値に加算する値（cm）。
+ * 保存データは実測値のまま持ち、集計時に加算する。
+ */
+function summarize(entry, offsetCm = 0) {
+  const add = toTenths(offsetCm);
+  const tenths = entry.throws.map((t) => toTenths(t.value) + add);
   return {
     tenths,
     total: tenths.reduce((a, b) => a + b, 0),
@@ -410,7 +431,7 @@ function summarize(entry) {
  *  - decided : 判定済み（hammer / first / reason = score|min|tiebreak|manual）
  *  - tie     : 同点（再計測 / コイントス等が必要）
  */
-function judgePair(red, yellow, extra = {}) {
+function judgePair(red, yellow, extra = {}, offsetCm = 0) {
   const res = {
     status: 'pending', hammer: null, first: null, reason: null,
     missing: [], totals: {},
@@ -419,7 +440,7 @@ function judgePair(red, yellow, extra = {}) {
   if (!yellow) res.missing.push('Yellow');
   if (res.missing.length) return res;
 
-  const s = { Red: summarize(red), Yellow: summarize(yellow) };
+  const s = { Red: summarize(red, offsetCm), Yellow: summarize(yellow, offsetCm) };
   res.totals = { Red: s.Red.total, Yellow: s.Yellow.total };
 
   const decide = (hammer, reason) => {
@@ -490,7 +511,7 @@ function throwCells(t) {
  * 指定ラウンドのCSV本文を生成（BOMなし・CRLF）。
  * pairs: { [pairKey]: extra }
  */
-function buildCsv(entries, pairs, round, sheets = []) {
+function buildCsv(entries, pairs, round, sheets = [], offsetCm = 0) {
   const target = entries.filter((e) => e.round === round);
   target.sort((a, b) =>
     sheetOrderIndex(sheets, a.sheet) - sheetOrderIndex(sheets, b.sheet)
@@ -501,7 +522,7 @@ function buildCsv(entries, pairs, round, sheets = []) {
   for (const e of target) {
     const red = target.find((x) => x.sheet === e.sheet && x.color === 'Red');
     const yellow = target.find((x) => x.sheet === e.sheet && x.color === 'Yellow');
-    const judge = judgePair(red, yellow, pairs[pairKey(e.round, e.sheet)] || {});
+    const judge = judgePair(red, yellow, pairs[pairKey(e.round, e.sheet)] || {}, offsetCm);
     rows.push([
       csvCell(e.datetime.replace('T', ' ')),
       csvCell(e.round),
@@ -509,7 +530,7 @@ function buildCsv(entries, pairs, round, sheets = []) {
       csvCell(e.color),
       ...throwCells(e.throws[0]),
       ...throwCells(e.throws[1]),
-      csvCell(fmt(summarize(e).total), { text: false }),
+      csvCell(fmt(summarize(e, offsetCm).total), { text: false }),
       csvCell(resultLabel(judge, e.color)),
     ].join(','));
   }
@@ -536,6 +557,7 @@ const defaults = () => ({
   settings: {
     sheets: ['A', 'B', 'C', 'D', 'E', 'F'], clientId: '', radius: DEFAULT_RADIUS,
     tournamentName: '', maxRounds: DEFAULT_MAX_ROUNDS,
+    showTeamName: true, offset: DEFAULT_OFFSET,
   },
   ui: { round: '', sheet: 'A', viewRound: '' },
 });
@@ -550,6 +572,10 @@ function load() {
     if (!Array.isArray(settings.sheets) || !settings.sheets.length) settings.sheets = base.settings.sheets;
     if (!(settings.radius > 0)) settings.radius = DEFAULT_RADIUS;
     if (typeof settings.tournamentName !== 'string') settings.tournamentName = '';
+    if (typeof settings.showTeamName !== 'boolean') settings.showTeamName = true;
+    if (!Number.isFinite(settings.offset) || settings.offset < 0 || settings.offset > OFFSET_LIMIT) {
+      settings.offset = DEFAULT_OFFSET;
+    }
     if (!Number.isInteger(settings.maxRounds) || settings.maxRounds < 1 || settings.maxRounds > MAX_ROUNDS_LIMIT) {
       settings.maxRounds = DEFAULT_MAX_ROUNDS;
     }
@@ -759,7 +785,7 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Ma
 const findEntry = (round, sheet, color) =>
   state.entries.find((e) => e.round === round && e.sheet === sheet && e.color === color);
 const getJudge = (round, sheet) =>
-  judgePair(findEntry(round, sheet, 'Red'), findEntry(round, sheet, 'Yellow'), state.pairs[pairKey(round, sheet)] || {});
+  judgePair(findEntry(round, sheet, 'Red'), findEntry(round, sheet, 'Yellow'), state.pairs[pairKey(round, sheet)] || {}, state.settings.offset);
 
 function rounds() {
   const latest = new Map();
@@ -780,9 +806,12 @@ const TURNS = { 1: 'CW', 2: 'CCW' };
 
 /* ---------- 判定カード ---------- */
 function throwLines(e) {
+  const add = state.settings.offset;
   return e.throws.map((t, i) => {
     const two = t.method === 'two' ? `（2点 A ${t.a.toFixed(1)} / B ${t.b.toFixed(1)}）` : '';
-    return `${i + 1}投目 ${t.turn} ${t.value.toFixed(1)}${two}`;
+    // 実測値 → 加算後の値
+    const adjusted = add ? ` → ${(t.value + add).toFixed(1)}` : '';
+    return `${i + 1}投目 ${t.turn} ${t.value.toFixed(1)}${adjusted}${two}`;
   }).join(' / ');
 }
 
@@ -792,7 +821,7 @@ function teamRow(round, sheet, color, judge, { allowActions }) {
   const row = h('div', { class: 'team-row' },
     h('span', { class: `dot dot-${color.toLowerCase()}`, 'aria-hidden': 'true' }),
     h('span', { class: 'team-name' }, `${label}${entry?.team ? `（${COLOR_LABEL[color]}）` : ''}`),
-    h('span', { class: 'team-total' }, entry ? [fmt(summarize(entry).total), h('small', {}, ' cm')] : h('small', {}, '未入力')));
+    h('span', { class: 'team-total' }, entry ? [fmt(summarize(entry, state.settings.offset).total), h('small', {}, ' cm')] : h('small', {}, '未入力')));
 
   if (entry) row.append(h('span', { class: 'team-detail' }, throwLines(entry)));
 
@@ -931,6 +960,7 @@ function renderForm() {
   renderTitle();
   $('#round').replaceChildren(...roundOptions().map((r) => h('option', { value: r, selected: r === form.round }, r)));
   $('#team').value = form.team;
+  $('#team').hidden = !state.settings.showTeamName;
   for (const i of THROWS) {
     for (const k of ['v', 'a', 'b']) $(`#${k}${i}`).value = form[`${k}${i}`];
   }
@@ -1012,6 +1042,9 @@ function renderAdmin() {
   $('#radius').value = String(state.settings.radius);
   $('#tournamentName').value = state.settings.tournamentName || '';
   $('#maxRounds').value = String(state.settings.maxRounds);
+  $('#offset').value = String(state.settings.offset);
+  $$('#teamNameSeg button').forEach((b) =>
+    b.setAttribute('aria-pressed', String((b.dataset.value === 'on') === state.settings.showTeamName)));
   const list = rounds();
   $('#deleteRound').replaceChildren(...(list.length ? list : ['']).map((r) => h('option', { value: r }, r || '（データなし）')));
 }
@@ -1182,6 +1215,27 @@ function changeTournamentName(ev) {
   toast('保存しました');
 }
 
+function changeShowTeamName(ev) {
+  const btn = ev.target.closest('button');
+  if (!btn) return;
+  state.settings.showTeamName = btn.dataset.value === 'on';
+  persist();
+  renderAll();
+}
+
+function changeOffset(ev) {
+  const n = parseValue(ev.target.value);
+  if (n == null || n > OFFSET_LIMIT) {
+    toast(`加算値は 0〜${OFFSET_LIMIT} の数値（小数第1位まで）で入力してください`);
+    ev.target.value = String(state.settings.offset);
+    return;
+  }
+  state.settings.offset = n;
+  persist();
+  renderAll();
+  toast('保存しました（入力済みの結果も再計算されました）');
+}
+
 function changeMaxRounds(ev) {
   const raw = ev.target.value.normalize('NFKC').trim();
   const n = Number(raw);
@@ -1230,7 +1284,7 @@ function currentCsv() {
   }
   return {
     round,
-    csv: buildCsv(state.entries, state.pairs, round, state.settings.sheets),
+    csv: buildCsv(state.entries, state.pairs, round, state.settings.sheets, state.settings.offset),
     fileName: csvFileName(round),
   };
 }
@@ -1318,6 +1372,8 @@ function bind() {
   $('#radius').addEventListener('change', changeRadius);
   $('#tournamentName').addEventListener('change', changeTournamentName);
   $('#maxRounds').addEventListener('change', changeMaxRounds);
+  $('#offset').addEventListener('change', changeOffset);
+  $('#teamNameSeg').addEventListener('click', changeShowTeamName);
   $('#clientId').addEventListener('change', (e) => { state.settings.clientId = e.target.value.trim(); persist(); toast('保存しました'); });
   $('#deleteRoundBtn').addEventListener('click', deleteRound);
   $('#deleteAllBtn').addEventListener('click', deleteAll);

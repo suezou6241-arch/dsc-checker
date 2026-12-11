@@ -121,6 +121,12 @@
         <label for="tournamentName">大会名</label>
         <input type="text" id="tournamentName" maxlength="60" autocomplete="off" placeholder="例: 第〇回〇〇カップ">
         <p class="hint">入力タブの上部にタイトルとして表示されます。空欄なら表示しません。</p>
+        <span class="label">チーム名の入力枠</span>
+        <div class="seg" id="teamNameSeg" role="group" aria-label="チーム名の入力枠">
+          <button type="button" data-value="on">あり</button>
+          <button type="button" data-value="off">なし</button>
+        </div>
+        <p class="hint">「なし」にすると入力タブのチーム名欄を隠します。入力済みのチーム名は結果に表示されます。</p>
         <label for="maxRounds">ラウンド数（最大）</label>
         <input type="text" id="maxRounds" inputmode="numeric" autocomplete="off">
         <p class="hint">入力タブのラウンド選択が Round 1 〜 Round N になります（1〜50）。</p>
@@ -133,6 +139,13 @@
           <input type="text" id="newSheet" maxlength="3" autocomplete="off" placeholder="追加するシート名 (例: G)" aria-label="追加するシート名">
           <button type="button" id="addSheet" class="secondary">追加</button>
         </div>
+      </div>
+
+      <div class="panel">
+        <h2>実測値への加算</h2>
+        <label for="offset">各投の実測値に加算する値 (cm)</label>
+        <input type="text" id="offset" inputmode="decimal" autocomplete="off">
+        <p class="hint">判定と合計値は「実測値 + この値」を各投で足して算出します（既定 14.2）。0 で加算なし。保存済みの実測値は変わらず、変更すると入力済みの結果も再計算されます。</p>
       </div>
 
       <div class="panel">

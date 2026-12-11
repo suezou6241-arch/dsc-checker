@@ -14,6 +14,10 @@ export const COLOR_LABEL = { Red: '赤', Yellow: '黄' };
 /** 4フィート円（直径 121.92cm）の半径 cm */
 export const DEFAULT_RADIUS = 60.96;
 
+/** 各投の実測値に加算する値（cm）の既定値と上限 */
+export const DEFAULT_OFFSET = 14.2;
+export const OFFSET_LIMIT = 50;
+
 /** ラウンド数（管理タブで指定）の既定値と上限 */
 export const DEFAULT_MAX_ROUNDS = 10;
 export const MAX_ROUNDS_LIMIT = 50;
@@ -63,9 +67,13 @@ export function twoPointDistance(a, b, r = DEFAULT_RADIUS) {
   return Math.round(Math.hypot(x, y) * 10) / 10;
 }
 
-/** エントリの集計値（tenths）。 */
-export function summarize(entry) {
-  const tenths = entry.throws.map((t) => toTenths(t.value));
+/**
+ * エントリの集計値（tenths）。offsetCm は各投の実測値に加算する値（cm）。
+ * 保存データは実測値のまま持ち、集計時に加算する。
+ */
+export function summarize(entry, offsetCm = 0) {
+  const add = toTenths(offsetCm);
+  const tenths = entry.throws.map((t) => toTenths(t.value) + add);
   return {
     tenths,
     total: tenths.reduce((a, b) => a + b, 0),
@@ -82,7 +90,7 @@ export function summarize(entry) {
  *  - decided : 判定済み（hammer / first / reason = score|min|tiebreak|manual）
  *  - tie     : 同点（再計測 / コイントス等が必要）
  */
-export function judgePair(red, yellow, extra = {}) {
+export function judgePair(red, yellow, extra = {}, offsetCm = 0) {
   const res = {
     status: 'pending', hammer: null, first: null, reason: null,
     missing: [], totals: {},
@@ -91,7 +99,7 @@ export function judgePair(red, yellow, extra = {}) {
   if (!yellow) res.missing.push('Yellow');
   if (res.missing.length) return res;
 
-  const s = { Red: summarize(red), Yellow: summarize(yellow) };
+  const s = { Red: summarize(red, offsetCm), Yellow: summarize(yellow, offsetCm) };
   res.totals = { Red: s.Red.total, Yellow: s.Yellow.total };
 
   const decide = (hammer, reason) => {
@@ -162,7 +170,7 @@ function throwCells(t) {
  * 指定ラウンドのCSV本文を生成（BOMなし・CRLF）。
  * pairs: { [pairKey]: extra }
  */
-export function buildCsv(entries, pairs, round, sheets = []) {
+export function buildCsv(entries, pairs, round, sheets = [], offsetCm = 0) {
   const target = entries.filter((e) => e.round === round);
   target.sort((a, b) =>
     sheetOrderIndex(sheets, a.sheet) - sheetOrderIndex(sheets, b.sheet)
@@ -173,7 +181,7 @@ export function buildCsv(entries, pairs, round, sheets = []) {
   for (const e of target) {
     const red = target.find((x) => x.sheet === e.sheet && x.color === 'Red');
     const yellow = target.find((x) => x.sheet === e.sheet && x.color === 'Yellow');
-    const judge = judgePair(red, yellow, pairs[pairKey(e.round, e.sheet)] || {});
+    const judge = judgePair(red, yellow, pairs[pairKey(e.round, e.sheet)] || {}, offsetCm);
     rows.push([
       csvCell(e.datetime.replace('T', ' ')),
       csvCell(e.round),
@@ -181,7 +189,7 @@ export function buildCsv(entries, pairs, round, sheets = []) {
       csvCell(e.color),
       ...throwCells(e.throws[0]),
       ...throwCells(e.throws[1]),
-      csvCell(fmt(summarize(e).total), { text: false }),
+      csvCell(fmt(summarize(e, offsetCm).total), { text: false }),
       csvCell(resultLabel(judge, e.color)),
     ].join(','));
   }
