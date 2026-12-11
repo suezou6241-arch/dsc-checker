@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b2a4a">
+  <title>DSC 記録・判定</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="DSC">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>DSC 記録・判定</h1>
+    <span id="netStatus" class="net" aria-live="polite">オンライン</span>
+  </header>
+
+  <main>
+    <!-- ===== 入力 ===== -->
+    <section id="tab-input" class="tab">
+      <div id="liveResult" aria-live="polite"></div>
+      <div id="editBanner" class="banner" hidden>
+        <span>既存データを編集中です</span>
+        <button type="button" id="cancelEdit" class="btn-small">キャンセル</button>
+      </div>
+
+      <form id="entryForm" novalidate>
+        <div class="field">
+          <label for="datetime">日時</label>
+          <input type="datetime-local" id="datetime" required>
+        </div>
+
+        <div class="field">
+          <label for="round">ラウンド</label>
+          <input type="text" id="round" maxlength="40" autocomplete="off" placeholder="例: Round 1 / 予選1 / 1" required>
+          <div id="roundChips" class="chips"></div>
+        </div>
+
+        <div class="field">
+          <span class="label">シート</span>
+          <div id="sheetButtons" class="seg seg-wrap" data-field="sheet" role="group" aria-label="シート"></div>
+        </div>
+
+        <div class="field">
+          <span class="label">ストーンカラー</span>
+          <div class="seg" data-field="color" role="group" aria-label="ストーンカラー">
+            <button type="button" data-value="Red" class="c-red">● 赤 (Red)</button>
+            <button type="button" data-value="Yellow" class="c-yellow">● 黄 (Yellow)</button>
+          </div>
+          <input type="text" id="team" maxlength="30" autocomplete="off" placeholder="チーム名（任意）">
+        </div>
+
+        <p class="hint">各チーム、1投目は時計回り・2投目は反時計回り。2投の中心からの距離の合計で判定します。</p>
+
+        <fieldset class="throw" id="throw1">
+          <legend>1投目：時計回り (CW / インターン)</legend>
+          <div class="seg method" data-field="method1" role="group" aria-label="1投目の計測方法">
+            <button type="button" data-value="direct">1点計測</button>
+            <button type="button" data-value="two">2点計測</button>
+          </div>
+          <div class="value-row" id="direct1">
+            <input type="text" id="v1" inputmode="decimal" autocomplete="off" placeholder="中心から cm (例 12.5)" aria-label="1投目 中心からの距離 cm">
+            <button type="button" class="quick" data-target="v1" data-set="199.6">199.6<small>ハウス外</small></button>
+            <button type="button" class="quick" data-target="v1" data-set="0.0">0.0<small>ピン</small></button>
+          </div>
+          <div class="two-point" id="two1">
+            <div class="value-row">
+              <input type="text" id="a1" inputmode="decimal" autocomplete="off" placeholder="点A cm" aria-label="1投目 点Aからの距離 cm">
+              <input type="text" id="b1" inputmode="decimal" autocomplete="off" placeholder="点B cm" aria-label="1投目 点Bからの距離 cm">
+            </div>
+            <p class="hint">A: 4フィート円のセンターライン上 / B: Aから右回り90°の円周上</p>
+            <p class="calc" id="calc1" aria-live="polite"></p>
+          </div>
+        </fieldset>
+
+        <fieldset class="throw" id="throw2">
+          <legend>2投目：反時計回り (CCW / アウトターン)</legend>
+          <div class="seg method" data-field="method2" role="group" aria-label="2投目の計測方法">
+            <button type="button" data-value="direct">1点計測</button>
+            <button type="button" data-value="two">2点計測</button>
+          </div>
+          <div class="value-row" id="direct2">
+            <input type="text" id="v2" inputmode="decimal" autocomplete="off" placeholder="中心から cm (例 12.5)" aria-label="2投目 中心からの距離 cm">
+            <button type="button" class="quick" data-target="v2" data-set="199.6">199.6<small>ハウス外</small></button>
+            <button type="button" class="quick" data-target="v2" data-set="0.0">0.0<small>ピン</small></button>
+          </div>
+          <div class="two-point" id="two2">
+            <div class="value-row">
+              <input type="text" id="a2" inputmode="decimal" autocomplete="off" placeholder="点A cm" aria-label="2投目 点Aからの距離 cm">
+              <input type="text" id="b2" inputmode="decimal" autocomplete="off" placeholder="点B cm" aria-label="2投目 点Bからの距離 cm">
+            </div>
+            <p class="hint">A: 4フィート円のセンターライン上 / B: Aから右回り90°の円周上</p>
+            <p class="calc" id="calc2" aria-live="polite"></p>
+          </div>
+        </fieldset>
+
+        <p id="formError" class="error" role="alert" hidden></p>
+        <div class="savebar">
+          <button type="submit" id="saveBtn" class="primary">確定</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ===== 結果 ===== -->
+    <section id="tab-results" class="tab" hidden>
+      <div class="field">
+        <label for="viewRound">ラウンド</label>
+        <select id="viewRound"></select>
+      </div>
+      <p id="summaryLine" class="summary-line"></p>
+      <div id="cards" class="cards"></div>
+      <div class="export">
+        <button type="button" id="exportDrive" class="primary">Google DriveへCSV出力</button>
+        <button type="button" id="exportLocal" class="secondary">CSVを端末にダウンロード</button>
+      </div>
+    </section>
+
+    <!-- ===== 管理 ===== -->
+    <section id="tab-admin" class="tab" hidden>
+      <div class="panel">
+        <h2>シート設定</h2>
+        <div id="sheetConfig" class="seg seg-wrap"></div>
+        <div class="inline-form">
+          <input type="text" id="newSheet" maxlength="3" autocomplete="off" placeholder="追加するシート名 (例: G)" aria-label="追加するシート名">
+          <button type="button" id="addSheet" class="secondary">追加</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>2点計測の設定</h2>
+        <label for="radius">4フィート円の半径 (cm)</label>
+        <input type="text" id="radius" inputmode="decimal" autocomplete="off">
+        <p class="hint">2点（A・B）は、この円の半径の位置に置く前提で中心からの距離を計算します。既定は 60.96cm（直径4フィート）。</p>
+      </div>
+
+      <div class="panel">
+        <h2>Google Drive 連携</h2>
+        <label for="clientId">OAuth クライアントID</label>
+        <input type="text" id="clientId" autocomplete="off" placeholder="xxxx.apps.googleusercontent.com">
+        <p class="hint">保存先: マイドライブ / Curling_DSC_Logs（本アプリが作成したファイルのみアクセス: drive.file）</p>
+      </div>
+
+      <div class="panel">
+        <h2>データ削除</h2>
+        <label for="deleteRound">ラウンド単位で削除</label>
+        <div class="inline-form">
+          <select id="deleteRound"></select>
+          <button type="button" id="deleteRoundBtn" class="danger">削除</button>
+        </div>
+        <button type="button" id="deleteAllBtn" class="danger wide">全データを削除</button>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabbar" aria-label="メニュー">
+    <button type="button" data-tab="input" aria-selected="true">入力</button>
+    <button type="button" data-tab="results" aria-selected="false">結果</button>
+    <button type="button" data-tab="admin" aria-selected="false">管理</button>
+  </nav>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

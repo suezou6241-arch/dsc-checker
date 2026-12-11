@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b2a4a">
+  <title>DSC 記録・判定</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="DSC">
+  <style>
+:root {
+  --ink: #111827;
+  --muted: #4b5563;
+  --line: #9ca3af;
+  --bg: #ffffff;
+  --panel: #f3f4f6;
+  --navy: #0b2a4a;
+  --red: #d11a1a;
+  --yellow: #f5c400;
+  --hammer: #0a6b35;
+  --first: #1d3b8b;
+  --warn: #b45309;
+  --tap: 48px;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.4 system-ui, -apple-system, "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif;
+  padding-bottom: calc(72px + env(safe-area-inset-bottom));
+}
+[hidden] { display: none !important; }
+
+.app-header {
+  position: sticky; top: 0; z-index: 10; background: var(--navy); color: #fff;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 14px; padding-top: calc(10px + env(safe-area-inset-top));
+}
+.app-header h1 { margin: 0; font-size: 18px; }
+.net { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #1f6f43; }
+.net.offline { background: var(--warn); }
+
+main { max-width: 480px; margin: 0 auto; padding: 12px; }
+.field { margin-bottom: 14px; }
+label, .label { display: block; font-weight: 700; margin-bottom: 4px; }
+input[type=text], input[type=datetime-local], select {
+  width: 100%; min-height: var(--tap); font-size: 18px; padding: 8px 10px;
+  border: 2px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink);
+}
+input:focus, select:focus, button:focus-visible { outline: 3px solid #2563eb; outline-offset: 1px; }
+#team { margin-top: 8px; }
+
+button { font: inherit; cursor: pointer; }
+.seg { display: flex; gap: 8px; }
+.seg-wrap { flex-wrap: wrap; }
+.seg button {
+  flex: 1 1 0; min-width: 52px; min-height: var(--tap); padding: 6px 8px;
+  border: 2px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font-weight: 700;
+}
+.seg button small { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
+.seg button[aria-pressed=true] { background: var(--navy); border-color: var(--navy); color: #fff; }
+.seg button[aria-pressed=true] small { color: #dbe4ee; }
+.seg-wrap button { flex: 0 0 calc(25% - 6px); }
+.seg .c-red { border-color: var(--red); color: var(--red); }
+.seg .c-yellow { border-color: #b88f00; color: #7a5e00; }
+.seg .c-red[aria-pressed=true] { background: var(--red); color: #fff; border-color: var(--red); }
+.seg .c-yellow[aria-pressed=true] { background: var(--yellow); color: #111; border-color: #b88f00; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chips button {
+  min-height: 40px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel);
+}
+
+.throw { border: 2px solid var(--line); border-radius: 10px; padding: 10px; margin: 0 0 14px; }
+.throw legend { font-weight: 700; padding: 0 6px; }
+.value-row { display: flex; gap: 8px; margin-top: 8px; }
+.value-row input { flex: 1 1 auto; min-width: 0; font-size: 24px; font-weight: 700; }
+.throw .method { margin-top: 8px; }
+.throw .method button { min-height: 40px; }
+.calc { margin: 4px 0 0; font-size: 20px; font-weight: 800; color: var(--navy); min-height: 1.4em; }
+.calc.bad { color: #b91c1c; font-size: 15px; }
+.quick {
+  flex: 0 0 76px; min-height: var(--tap); border: 2px solid var(--navy); border-radius: 8px;
+  background: #e8eef6; font-weight: 700; color: var(--navy);
+}
+.quick small { display: block; font-size: 11px; font-weight: 400; }
+
+.savebar {
+  position: sticky; bottom: calc(60px + env(safe-area-inset-bottom)); padding: 8px 0; background: linear-gradient(transparent, #fff 30%);
+}
+.primary, .secondary, .danger {
+  min-height: var(--tap); padding: 8px 16px; border-radius: 10px; border: 2px solid var(--navy); font-weight: 700; font-size: 17px;
+}
+.primary { background: var(--navy); color: #fff; width: 100%; }
+.secondary { background: #fff; color: var(--navy); }
+.danger { background: #fff; color: #b91c1c; border-color: #b91c1c; }
+.wide { width: 100%; margin-top: 12px; }
+.btn-small { min-height: 40px; padding: 4px 12px; border: 1px solid var(--navy); border-radius: 8px; background: #fff; }
+button:disabled { opacity: .5; }
+
+.error { color: #b91c1c; font-weight: 700; margin: 0 0 8px; }
+.banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: #fff7e0; border: 2px solid var(--warn); border-radius: 8px; padding: 8px 10px; margin-bottom: 12px; font-weight: 700;
+}
+
+/* 判定カード */
+.cards { display: grid; gap: 12px; }
+.card { border: 3px solid var(--line); border-radius: 12px; padding: 10px; background: #fff; margin-bottom: 12px; }
+.cards .card { margin-bottom: 0; }
+.card.status-decided { border-color: var(--hammer); }
+.card.status-tie, .card.status-mismatch { border-color: var(--warn); background: #fffaf0; }
+.card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.card-head h3 { margin: 0; font-size: 22px; }
+.state { font-size: 13px; font-weight: 700; color: var(--muted); }
+.team-row { display: grid; grid-template-columns: 22px 1fr auto; gap: 4px 8px; align-items: center; padding: 8px 0; border-top: 1px solid #d1d5db; }
+.dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #111; }
+.dot-red { background: var(--red); }
+.dot-yellow { background: var(--yellow); }
+.team-name { font-weight: 700; }
+.team-total { font-size: 26px; font-weight: 800; text-align: right; white-space: nowrap; }
+.team-total small { font-size: 13px; font-weight: 400; }
+.team-detail { grid-column: 2 / 4; font-size: 13px; color: var(--muted); }
+.team-actions { grid-column: 1 / 4; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.badge { display: inline-block; font-weight: 800; padding: 3px 10px; border-radius: 6px; color: #fff; font-size: 15px; }
+.badge-hammer { background: var(--hammer); }
+.badge-first { background: var(--first); }
+.badge-tie { background: var(--warn); }
+.note { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+.tie-panel { margin-top: 8px; border-top: 2px dashed var(--warn); padding-top: 8px; }
+.tie-panel strong { color: var(--warn); }
+.tie-panel .inline-form { margin: 6px 0; }
+.tie-panel input { font-size: 18px; }
+
+.summary-line { font-weight: 700; margin: 0 0 10px; }
+.export { display: grid; gap: 10px; margin-top: 16px; }
+.panel { background: var(--panel); border-radius: 12px; padding: 12px; margin-bottom: 14px; }
+.panel h2 { margin: 0 0 8px; font-size: 17px; }
+.inline-form { display: flex; gap: 8px; margin-top: 8px; }
+.hint { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; background: var(--navy);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.tabbar button {
+  flex: 1; min-height: 60px; border: 0; background: transparent; color: #cbd5e1; font-size: 16px; font-weight: 700;
+}
+.tabbar button[aria-selected=true] { color: #fff; box-shadow: inset 0 4px 0 #fff; }
+
+.toast {
+  position: fixed; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 30;
+  background: #111827; color: #fff; padding: 12px 14px; border-radius: 10px; max-width: 456px; margin: 0 auto; font-weight: 700;
+}
+.toast a { color: #93c5fd; margin-left: 8px; }
+
+</style>
+</head>
+<body>
+  <header class="app-header">
+    <h1>DSC 記録・判定</h1>
+    <span id="netStatus" class="net" aria-live="polite">オンライン</span>
+  </header>
+
+  <main>
+    <!-- ===== 入力 ===== -->
+    <section id="tab-input" class="tab">
+      <div id="liveResult" aria-live="polite"></div>
+      <div id="editBanner" class="banner" hidden>
+        <span>既存データを編集中です</span>
+        <button type="button" id="cancelEdit" class="btn-small">キャンセル</button>
+      </div>
+
+      <form id="entryForm" novalidate>
+        <div class="field">
+          <label for="datetime">日時</label>
+          <input type="datetime-local" id="datetime" required>
+        </div>
+
+        <div class="field">
+          <label for="round">ラウンド</label>
+          <input type="text" id="round" maxlength="40" autocomplete="off" placeholder="例: Round 1 / 予選1 / 1" required>
+          <div id="roundChips" class="chips"></div>
+        </div>
+
+        <div class="field">
+          <span class="label">シート</span>
+          <div id="sheetButtons" class="seg seg-wrap" data-field="sheet" role="group" aria-label="シート"></div>
+        </div>
+
+        <div class="field">
+          <span class="label">ストーンカラー</span>
+          <div class="seg" data-field="color" role="group" aria-label="ストーンカラー">
+            <button type="button" data-value="Red" class="c-red">● 赤 (Red)</button>
+            <button type="button" data-value="Yellow" class="c-yellow">● 黄 (Yellow)</button>
+          </div>
+          <input type="text" id="team" maxlength="30" autocomplete="off" placeholder="チーム名（任意）">
+        </div>
+
+        <p class="hint">各チーム、1投目は時計回り・2投目は反時計回り。2投の中心からの距離の合計で判定します。</p>
+
+        <fieldset class="throw" id="throw1">
+          <legend>1投目：時計回り (CW / インターン)</legend>
+          <div class="seg method" data-field="method1" role="group" aria-label="1投目の計測方法">
+            <button type="button" data-value="direct">1点計測</button>
+            <button type="button" data-value="two">2点計測</button>
+          </div>
+          <div class="value-row" id="direct1">
+            <input type="text" id="v1" inputmode="decimal" autocomplete="off" placeholder="中心から cm (例 12.5)" aria-label="1投目 中心からの距離 cm">
+            <button type="button" class="quick" data-target="v1" data-set="199.6">199.6<small>ハウス外</small></button>
+            <button type="button" class="quick" data-target="v1" data-set="0.0">0.0<small>ピン</small></button>
+          </div>
+          <div class="two-point" id="two1">
+            <div class="value-row">
+              <input type="text" id="a1" inputmode="decimal" autocomplete="off" placeholder="点A cm" aria-label="1投目 点Aからの距離 cm">
+              <input type="text" id="b1" inputmode="decimal" autocomplete="off" placeholder="点B cm" aria-label="1投目 点Bからの距離 cm">
+            </div>
+            <p class="hint">A: 4フィート円のセンターライン上 / B: Aから右回り90°の円周上</p>
+            <p class="calc" id="calc1" aria-live="polite"></p>
+          </div>
+        </fieldset>
+
+        <fieldset class="throw" id="throw2">
+          <legend>2投目：反時計回り (CCW / アウトターン)</legend>
+          <div class="seg method" data-field="method2" role="group" aria-label="2投目の計測方法">
+            <button type="button" data-value="direct">1点計測</button>
+            <button type="button" data-value="two">2点計測</button>
+          </div>
+          <div class="value-row" id="direct2">
+            <input type="text" id="v2" inputmode="decimal" autocomplete="off" placeholder="中心から cm (例 12.5)" aria-label="2投目 中心からの距離 cm">
+            <button type="button" class="quick" data-target="v2" data-set="199.6">199.6<small>ハウス外</small></button>
+            <button type="button" class="quick" data-target="v2" data-set="0.0">0.0<small>ピン</small></button>
+          </div>
+          <div class="two-point" id="two2">
+            <div class="value-row">
+              <input type="text" id="a2" inputmode="decimal" autocomplete="off" placeholder="点A cm" aria-label="2投目 点Aからの距離 cm">
+              <input type="text" id="b2" inputmode="decimal" autocomplete="off" placeholder="点B cm" aria-label="2投目 点Bからの距離 cm">
+            </div>
+            <p class="hint">A: 4フィート円のセンターライン上 / B: Aから右回り90°の円周上</p>
+            <p class="calc" id="calc2" aria-live="polite"></p>
+          </div>
+        </fieldset>
+
+        <p id="formError" class="error" role="alert" hidden></p>
+        <div class="savebar">
+          <button type="submit" id="saveBtn" class="primary">確定</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ===== 結果 ===== -->
+    <section id="tab-results" class="tab" hidden>
+      <div class="field">
+        <label for="viewRound">ラウンド</label>
+        <select id="viewRound"></select>
+      </div>
+      <p id="summaryLine" class="summary-line"></p>
+      <div id="cards" class="cards"></div>
+      <div class="export">
+        <button type="button" id="exportDrive" class="primary">Google DriveへCSV出力</button>
+        <button type="button" id="exportLocal" class="secondary">CSVを端末にダウンロード</button>
+      </div>
+    </section>
+
+    <!-- ===== 管理 ===== -->
+    <section id="tab-admin" class="tab" hidden>
+      <div class="panel">
+        <h2>シート設定</h2>
+        <div id="sheetConfig" class="seg seg-wrap"></div>
+        <div class="inline-form">
+          <input type="text" id="newSheet" maxlength="3" autocomplete="off" placeholder="追加するシート名 (例: G)" aria-label="追加するシート名">
+          <button type="button" id="addSheet" class="secondary">追加</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>2点計測の設定</h2>
+        <label for="radius">4フィート円の半径 (cm)</label>
+        <input type="text" id="radius" inputmode="decimal" autocomplete="off">
+        <p class="hint">2点（A・B）は、この円の半径の位置に置く前提で中心からの距離を計算します。既定は 60.96cm（直径4フィート）。</p>
+      </div>
+
+      <div class="panel">
+        <h2>Google Drive 連携</h2>
+        <label for="clientId">OAuth クライアントID</label>
+        <input type="text" id="clientId" autocomplete="off" placeholder="xxxx.apps.googleusercontent.com">
+        <p class="hint">保存先: マイドライブ / Curling_DSC_Logs（本アプリが作成したファイルのみアクセス: drive.file）</p>
+      </div>
+
+      <div class="panel">
+        <h2>データ削除</h2>
+        <label for="deleteRound">ラウンド単位で削除</label>
+        <div class="inline-form">
+          <select id="deleteRound"></select>
+          <button type="button" id="deleteRoundBtn" class="danger">削除</button>
+        </div>
+        <button type="button" id="deleteAllBtn" class="danger wide">全データを削除</button>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabbar" aria-label="メニュー">
+    <button type="button" data-tab="input" aria-selected="true">入力</button>
+    <button type="button" data-tab="results" aria-selected="false">結果</button>
+    <button type="button" data-tab="admin" aria-selected="false">管理</button>
+  </nav>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script>
+(() => {
+// ---- js/config.js ----
+// Google OAuth クライアントID（Google Cloud Console で「ウェブ アプリケーション」として作成）。
+// ここに設定するか、アプリの「管理」タブで入力してください（管理タブの値が優先されます）。
+// クライアントIDは公開情報であり、秘密情報ではありません。
+const GOOGLE_CLIENT_ID = '';
+
+// ---- js/logic.js ----
+// 判定ロジック・CSV生成（DOM非依存の純粋関数）
+//
+// DSC のルール:
+//  - 各チームが時計回り(CW)・反時計回り(CCW)を1投ずつ投げ、中心(ピン)からの距離の合計で判定する。
+//  - 距離の測り方は1投ごとに「1点計測」か「2点計測」。
+//    2点計測は、ピンに近く直接測れない場合に、4フィート円上の2点（A: センターライン上 /
+//    B: Aから右回りに90°の円周上）からストーンまでの距離 a, b を測り、中心からの距離を算出する。
+//
+// 距離の比較は浮動小数点誤差を避けるため、0.1cm 単位の整数（tenths）で行う。
+
+const COLORS = ['Red', 'Yellow'];
+const NO_TOUCH = 199.6;
+const COLOR_LABEL = { Red: '赤', Yellow: '黄' };
+/** 4フィート円（直径 121.92cm）の半径 cm */
+const DEFAULT_RADIUS = 60.96;
+
+const CSV_HEADER = [
+  '日時', 'ラウンド', 'シート', 'ストーンカラー',
+  '1投目_ターン', '1投目_計測方式', '1投目_点A距離(cm)', '1投目_点B距離(cm)', '1投目_中心距離(cm)',
+  '2投目_ターン', '2投目_計測方式', '2投目_点A距離(cm)', '2投目_点B距離(cm)', '2投目_中心距離(cm)',
+  '合計値(cm)', '判定結果',
+];
+
+/** 入力文字列を cm 値（小数1桁, 0〜199.6）に変換。不正なら null。 */
+function parseValue(input) {
+  if (input == null) return null;
+  const s = String(input).normalize('NFKC').trim().replace(',', '.');
+  if (!/^(\d{1,3}(\.\d?)?|\.\d)$/.test(s)) return null;
+  const tenths = Math.round(parseFloat(s) * 10);
+  if (tenths < 0 || tenths > Math.round(NO_TOUCH * 10)) return null;
+  return tenths / 10;
+}
+
+const toTenths = (cm) => Math.round(Number(cm) * 10);
+const fmt = (tenths) => (tenths / 10).toFixed(1);
+const pairKey = (round, sheet) => `${round}\u0000${sheet}`;
+
+/**
+ * 2点計測: 点Aまでの距離 a、点Bまでの距離 b から、中心（ピン）までの距離 cm を求める。
+ *
+ * 座標: 中心を原点、A=(0, r)（センターライン上）、B=(r, 0)（Aから右回り90°）。
+ * a, b から2円の交点を求めると、弦ABの両側に2つの解がある。ピンに近い位置の計測用なので、
+ * 中心と同じ側の解を採用する。値が三角不等式を満たさない場合は null。
+ * 結果は 0.1cm に丸める。
+ */
+function twoPointDistance(a, b, r = DEFAULT_RADIUS) {
+  if (![a, b, r].every((n) => Number.isFinite(n) && n >= 0) || r === 0) return null;
+  const L = r * Math.SQRT2; // 弦 AB の長さ
+  const t = (a * a - b * b + L * L) / (2 * L); // A から弦上の足までの距離
+  const h2 = a * a - t * t;
+  // 測定値は 0.1cm 刻みなので、弦上ちょうどの場合の丸め誤差(〜0.5cm)は許容する
+  if (h2 < 0 && Math.abs(t) - a > 0.5) return null;
+  const h = Math.sqrt(Math.max(0, h2));
+  const k = Math.SQRT1_2;
+  const x = t * k - h * k;
+  const y = r - t * k - h * k;
+  return Math.round(Math.hypot(x, y) * 10) / 10;
+}
+
+/** エントリの集計値（tenths）。 */
+function summarize(entry) {
+  const tenths = entry.throws.map((t) => toTenths(t.value));
+  return {
+    tenths,
+    total: tenths.reduce((a, b) => a + b, 0),
+    min: Math.min(...tenths),
+  };
+}
+
+/**
+ * 同一ラウンド・同一シートの赤/黄を判定する。
+ * extra: { override?: 'Red'|'Yellow'（手動で後攻を指定）, tiebreak?: { Red?: number, Yellow?: number }（追加計測 cm） }
+ *
+ * status:
+ *  - pending : どちらかが未入力
+ *  - decided : 判定済み（hammer / first / reason = score|min|tiebreak|manual）
+ *  - tie     : 同点（再計測 / コイントス等が必要）
+ */
+function judgePair(red, yellow, extra = {}) {
+  const res = {
+    status: 'pending', hammer: null, first: null, reason: null,
+    missing: [], totals: {},
+  };
+  if (!red) res.missing.push('Red');
+  if (!yellow) res.missing.push('Yellow');
+  if (res.missing.length) return res;
+
+  const s = { Red: summarize(red), Yellow: summarize(yellow) };
+  res.totals = { Red: s.Red.total, Yellow: s.Yellow.total };
+
+  const decide = (hammer, reason) => {
+    res.status = 'decided';
+    res.hammer = hammer;
+    res.first = hammer === 'Red' ? 'Yellow' : 'Red';
+    res.reason = reason;
+    return res;
+  };
+  const smaller = (a, b) => (a < b ? 'Red' : 'Yellow');
+
+  // 1) 2投の合計距離。小さい方が後攻（Hammer）
+  if (s.Red.total !== s.Yellow.total) {
+    return decide(smaller(s.Red.total, s.Yellow.total), 'score');
+  }
+  // 2) 合計が同値: 良い方の投球（最小値）を比較
+  if (s.Red.min !== s.Yellow.min) {
+    return decide(smaller(s.Red.min, s.Yellow.min), 'min');
+  }
+
+  // 3) 完全同点。手動指定 > 追加計測値 の順で解決
+  if (extra.override === 'Red' || extra.override === 'Yellow') {
+    return decide(extra.override, 'manual');
+  }
+  const tb = extra.tiebreak || {};
+  if (tb.Red != null && tb.Yellow != null) {
+    const r = toTenths(tb.Red);
+    const y = toTenths(tb.Yellow);
+    if (r !== y) return decide(smaller(r, y), 'tiebreak');
+  }
+  res.status = 'tie';
+  return res;
+}
+
+function sheetOrderIndex(sheets, sheet) {
+  const i = sheets.indexOf(sheet);
+  return i === -1 ? sheets.length : i;
+}
+
+/** 判定結果の CSV 表記（後攻 / 先攻 / 同点 / 空欄）。 */
+function resultLabel(judge, color) {
+  if (judge.status === 'decided') return judge.hammer === color ? '後攻' : '先攻';
+  if (judge.status === 'tie') return '同点';
+  return '';
+}
+
+function csvCell(value, { text = true } = {}) {
+  let s = value == null ? '' : String(value);
+  // CSVインジェクション対策（Excelで数式として解釈される先頭文字）
+  if (text && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  if (/[",\r\n]/.test(s)) s = `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
+function throwCells(t) {
+  if (!t) return ['', '', '', '', ''];
+  const two = t.method === 'two';
+  return [
+    csvCell(t.turn),
+    csvCell(two ? '2点計測' : '1点計測'),
+    csvCell(two ? t.a.toFixed(1) : '', { text: false }),
+    csvCell(two ? t.b.toFixed(1) : '', { text: false }),
+    csvCell(t.value.toFixed(1), { text: false }),
+  ];
+}
+
+/**
+ * 指定ラウンドのCSV本文を生成（BOMなし・CRLF）。
+ * pairs: { [pairKey]: extra }
+ */
+function buildCsv(entries, pairs, round, sheets = []) {
+  const target = entries.filter((e) => e.round === round);
+  target.sort((a, b) =>
+    sheetOrderIndex(sheets, a.sheet) - sheetOrderIndex(sheets, b.sheet)
+    || a.sheet.localeCompare(b.sheet)
+    || COLORS.indexOf(a.color) - COLORS.indexOf(b.color));
+
+  const rows = [CSV_HEADER.map((c) => csvCell(c, { text: false })).join(',')];
+  for (const e of target) {
+    const red = target.find((x) => x.sheet === e.sheet && x.color === 'Red');
+    const yellow = target.find((x) => x.sheet === e.sheet && x.color === 'Yellow');
+    const judge = judgePair(red, yellow, pairs[pairKey(e.round, e.sheet)] || {});
+    rows.push([
+      csvCell(e.datetime.replace('T', ' ')),
+      csvCell(e.round),
+      csvCell(e.sheet),
+      csvCell(e.color),
+      ...throwCells(e.throws[0]),
+      ...throwCells(e.throws[1]),
+      csvCell(fmt(summarize(e).total), { text: false }),
+      csvCell(resultLabel(judge, e.color)),
+    ].join(','));
+  }
+  return rows.join('\r\n') + '\r\n';
+}
+
+/** DSC_{ラウンド名}_{YYYYMMDD_HHmm}.csv */
+function csvFileName(round, date = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  const stamp = `${date.getFullYear()}${p(date.getMonth() + 1)}${p(date.getDate())}_${p(date.getHours())}${p(date.getMinutes())}`;
+  const safe = String(round).normalize('NFKC').replace(/\s+/g, '').replace(/[\\/:*?"<>|]/g, '_') || 'Round';
+  return `DSC_${safe}_${stamp}.csv`;
+}
+
+// ---- js/store.js ----
+// LocalStorage への永続化
+// v2: 1エントリ=必ず2投(CW/CCW)、投ごとに計測方式(direct/two)。v1 のデータは形式が異なるため読み込まない。
+
+const KEY = 'dsc_checker_v2';
+
+const defaults = () => ({
+  entries: [],
+  pairs: {}, // { [pairKey]: { override?, tiebreak? } }
+  settings: { sheets: ['A', 'B', 'C', 'D', 'E', 'F'], clientId: '', radius: DEFAULT_RADIUS },
+  ui: { round: '', sheet: 'A', viewRound: '' },
+});
+
+function load() {
+  const base = defaults();
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return base;
+    const d = JSON.parse(raw);
+    const settings = { ...base.settings, ...(d.settings || {}) };
+    if (!Array.isArray(settings.sheets) || !settings.sheets.length) settings.sheets = base.settings.sheets;
+    if (!(settings.radius > 0)) settings.radius = DEFAULT_RADIUS;
+    return {
+      entries: Array.isArray(d.entries) ? d.entries.filter(validEntry) : [],
+      pairs: d.pairs && typeof d.pairs === 'object' ? d.pairs : {},
+      settings,
+      ui: { ...base.ui, ...(d.ui || {}) },
+    };
+  } catch {
+    return base;
+  }
+}
+
+/** 保存に失敗（容量超過・プライベートモード等）した場合は false。 */
+function save(state) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function validThrow(t) {
+  return t && (t.turn === 'CW' || t.turn === 'CCW') && typeof t.value === 'number'
+    && (t.method === 'direct' || (t.method === 'two' && typeof t.a === 'number' && typeof t.b === 'number'));
+}
+
+function validEntry(e) {
+  return e && typeof e.id === 'string' && typeof e.round === 'string' && typeof e.sheet === 'string'
+    && (e.color === 'Red' || e.color === 'Yellow')
+    && Array.isArray(e.throws) && e.throws.length === 2 && e.throws.every(validThrow)
+    && typeof e.datetime === 'string';
+}
+
+// ---- js/drive.js ----
+// Google Drive へのCSVアップロード（Google Identity Services + Drive API v3）
+// スコープは最小権限 drive.file（本アプリが作成したファイルのみ）。
+const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+const FOLDER_NAME = 'Curling_DSC_Logs';
+
+let gisPromise = null;
+let token = null;
+let tokenExp = 0;
+let tokenClientId = null;
+
+function loadGis() {
+  if (window.google?.accounts?.oauth2) return Promise.resolve();
+  if (gisPromise) return gisPromise;
+  gisPromise = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client';
+    s.async = true;
+    s.onload = () => resolve();
+    s.onerror = () => {
+      gisPromise = null;
+      reject(new Error('Google認証ライブラリを読み込めませんでした（オフラインの可能性）'));
+    };
+    document.head.append(s);
+  });
+  return gisPromise;
+}
+
+function requestToken(clientId) {
+  return new Promise((resolve, reject) => {
+    const client = window.google.accounts.oauth2.initTokenClient({
+      client_id: clientId,
+      scope: SCOPE,
+      callback: (r) => {
+        if (r.error) return reject(new Error(r.error_description || r.error));
+        token = r.access_token;
+        tokenExp = Date.now() + (Number(r.expires_in) - 60) * 1000;
+        tokenClientId = clientId;
+        resolve(token);
+      },
+      error_callback: (e) => reject(new Error(
+        e.type === 'popup_closed' ? 'Googleログインがキャンセルされました' : (e.message || e.type || '認証エラー'))),
+    });
+    client.requestAccessToken();
+  });
+}
+
+async function getToken(clientId) {
+  await loadGis();
+  if (token && tokenClientId === clientId && Date.now() < tokenExp) return token;
+  return requestToken(clientId);
+}
+
+async function api(url, options, clientId, retry = true) {
+  const t = await getToken(clientId);
+  const res = await fetch(url, { ...options, headers: { ...(options?.headers || {}), Authorization: `Bearer ${t}` } });
+  if (res.status === 401 && retry) {
+    token = null;
+    return api(url, options, clientId, false);
+  }
+  if (!res.ok) {
+    let msg = `Drive API エラー (${res.status})`;
+    try {
+      const j = await res.json();
+      if (j?.error?.message) msg += `: ${j.error.message}`;
+    } catch { /* ignore */ }
+    throw new Error(msg);
+  }
+  return res.json();
+}
+
+async function ensureFolder(clientId) {
+  const q = encodeURIComponent(
+    `name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  const found = await api(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&spaces=drive`, {}, clientId);
+  if (found.files?.length) return found.files[0].id;
+  const created = await api('https://www.googleapis.com/drive/v3/files?fields=id', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: FOLDER_NAME, mimeType: 'application/vnd.google-apps.folder' }),
+  }, clientId);
+  return created.id;
+}
+
+/** CSV（BOMなし本文）を Curling_DSC_Logs フォルダへ保存し { id, webViewLink } を返す。 */
+async function uploadToDrive({ clientId, fileName, csv }) {
+  const folderId = await ensureFolder(clientId);
+  const boundary = `dsc${Math.random().toString(36).slice(2)}`;
+  const metadata = { name: fileName, parents: [folderId], mimeType: 'text/csv' };
+  const body = [
+    `--${boundary}`,
+    'Content-Type: application/json; charset=UTF-8',
+    '',
+    JSON.stringify(metadata),
+    `--${boundary}`,
+    'Content-Type: text/csv; charset=UTF-8',
+    '',
+    `\uFEFF${csv}`, // UTF-8 BOM 付き
+    `--${boundary}--`,
+    '',
+  ].join('\r\n');
+  return api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink', {
+    method: 'POST',
+    headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+    body,
+  }, clientId);
+}
+
+// ---- js/app.js ----
+
+
+
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const THROWS = [1, 2];
+
+let state = load();
+
+// 入力フォームの一時状態
+const form = {
+  editingId: null,
+  datetime: nowLocal(),
+  round: state.ui.round || '',
+  sheet: state.ui.sheet || state.settings.sheets[0] || 'A',
+  color: 'Red',
+  team: '',
+  method1: 'direct', method2: 'direct',
+  v1: '', v2: '', // 1点計測: 中心からの距離
+  a1: '', a2: '', // 2点計測: 点Aからの距離
+  b1: '', b2: '', // 2点計測: 点Bからの距離
+};
+
+/* ---------- ユーティリティ ---------- */
+function nowLocal() {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+}
+
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid == null || kid === false) continue;
+    el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+
+let toastTimer = null;
+function toast(message, link) {
+  const el = $('#toast');
+  el.replaceChildren(message);
+  if (link) el.append(h('a', { href: link.href, target: '_blank', rel: 'noopener noreferrer' }, link.label));
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, link ? 12000 : 4000);
+}
+
+function persist() {
+  if (!save(state)) toast('⚠ 端末への保存に失敗しました（容量不足/プライベートモード）');
+}
+
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+const findEntry = (round, sheet, color) =>
+  state.entries.find((e) => e.round === round && e.sheet === sheet && e.color === color);
+const getJudge = (round, sheet) =>
+  judgePair(findEntry(round, sheet, 'Red'), findEntry(round, sheet, 'Yellow'), state.pairs[pairKey(round, sheet)] || {});
+
+function rounds() {
+  const latest = new Map();
+  for (const e of state.entries) {
+    if (!latest.has(e.round) || latest.get(e.round) < e.datetime) latest.set(e.round, e.datetime);
+  }
+  return [...latest.entries()].sort((a, b) => (a[1] < b[1] ? 1 : -1)).map(([r]) => r);
+}
+
+function sheetsFor(round) {
+  const set = new Set(state.settings.sheets);
+  state.entries.filter((e) => e.round === round).forEach((e) => set.add(e.sheet));
+  return [...set].sort((a, b) => sheetOrderIndex(state.settings.sheets, a) - sheetOrderIndex(state.settings.sheets, b));
+}
+
+// DSC のターンは固定: 1投目 = 時計回り(CW)、2投目 = 反時計回り(CCW)
+const TURNS = { 1: 'CW', 2: 'CCW' };
+
+/* ---------- 判定カード ---------- */
+function throwLines(e) {
+  return e.throws.map((t, i) => {
+    const two = t.method === 'two' ? `（2点 A ${t.a.toFixed(1)} / B ${t.b.toFixed(1)}）` : '';
+    return `${i + 1}投目 ${t.turn} ${t.value.toFixed(1)}${two}`;
+  }).join(' / ');
+}
+
+function teamRow(round, sheet, color, judge, { allowActions }) {
+  const entry = findEntry(round, sheet, color);
+  const label = entry?.team || COLOR_LABEL[color];
+  const row = h('div', { class: 'team-row' },
+    h('span', { class: `dot dot-${color.toLowerCase()}`, 'aria-hidden': 'true' }),
+    h('span', { class: 'team-name' }, `${label}${entry?.team ? `（${COLOR_LABEL[color]}）` : ''}`),
+    h('span', { class: 'team-total' }, entry ? [fmt(summarize(entry).total), h('small', {}, ' cm')] : h('small', {}, '未入力')));
+
+  if (entry) row.append(h('span', { class: 'team-detail' }, throwLines(entry)));
+
+  const badge = judgeBadge(judge, color);
+  if (badge || allowActions) {
+    const actions = h('div', { class: 'team-actions' }, badge);
+    if (allowActions) {
+      if (entry) {
+        actions.append(
+          h('button', { type: 'button', class: 'btn-small', onclick: () => startEdit(entry.id) }, '編集'),
+          h('button', { type: 'button', class: 'btn-small', onclick: () => deleteEntry(entry.id) }, '削除'));
+      } else {
+        actions.append(h('button', { type: 'button', class: 'btn-small', onclick: () => startNew(round, sheet, color) }, '入力する'));
+      }
+    }
+    row.append(actions);
+  }
+  return row;
+}
+
+function judgeBadge(judge, color) {
+  if (judge.status === 'decided') {
+    return judge.hammer === color
+      ? h('span', { class: 'badge badge-hammer' }, '🔨 後攻 (Hammer)')
+      : h('span', { class: 'badge badge-first' }, '先攻');
+  }
+  if (judge.status === 'tie') return h('span', { class: 'badge badge-tie' }, '同点');
+  return null;
+}
+
+function tiePanel(round, sheet, judge) {
+  const extra = state.pairs[pairKey(round, sheet)] || {};
+  const panel = h('div', { class: 'tie-panel' });
+
+  if (judge.status === 'tie') {
+    panel.append(h('strong', {}, '同点（合計・良い方の投球とも同値）。追加計測またはコイントス等で決めてください'));
+    const inputs = {};
+    const row = h('div', { class: 'inline-form' });
+    for (const c of COLORS) {
+      inputs[c] = h('input', {
+        type: 'text', inputmode: 'decimal', autocomplete: 'off',
+        placeholder: `${COLOR_LABEL[c]} 追加cm`, 'aria-label': `${COLOR_LABEL[c]}の追加計測値`,
+        value: extra.tiebreak?.[c] != null ? String(extra.tiebreak[c]) : '',
+      });
+      row.append(inputs[c]);
+    }
+    panel.append(row, h('button', {
+      type: 'button', class: 'secondary wide',
+      onclick: () => {
+        const r = parseValue(inputs.Red.value);
+        const y = parseValue(inputs.Yellow.value);
+        if (r == null || y == null) return toast('追加計測値は 0〜199.6 の数値で両方入力してください');
+        if (r === y) return toast('追加計測値も同値です。別の値か手動指定を使ってください');
+        updatePair(round, sheet, { tiebreak: { Red: r, Yellow: y }, override: undefined });
+      },
+    }, '追加計測で判定'));
+    panel.append(h('p', { class: 'note' }, '手動で後攻を指定:'),
+      h('div', { class: 'inline-form' }, COLORS.map((c) => h('button', {
+        type: 'button', class: 'secondary', style: 'flex:1',
+        onclick: () => updatePair(round, sheet, { override: c, tiebreak: undefined }),
+      }, `${COLOR_LABEL[c]}を後攻に`))));
+    return panel;
+  }
+
+  if (judge.status === 'decided' && (judge.reason === 'manual' || judge.reason === 'tiebreak')) {
+    const text = judge.reason === 'manual'
+      ? '同点のため手動で指定'
+      : `同点のため追加計測で判定（赤 ${extra.tiebreak.Red.toFixed(1)} / 黄 ${extra.tiebreak.Yellow.toFixed(1)} cm）`;
+    panel.append(h('p', { class: 'note' }, text),
+      h('button', { type: 'button', class: 'btn-small', onclick: () => updatePair(round, sheet, { override: undefined, tiebreak: undefined }) }, '判定をやり直す'));
+    return panel;
+  }
+  return null;
+}
+
+function sheetCard(round, sheet, { allowActions = true } = {}) {
+  const judge = getJudge(round, sheet);
+  const stateText = {
+    pending: `${judge.missing.map((c) => COLOR_LABEL[c]).join('・')}の入力待ち`,
+    decided: '判定済み',
+    tie: '⚠ 同点',
+  }[judge.status];
+
+  const card = h('article', { class: `card status-${judge.status}` },
+    h('header', { class: 'card-head' }, h('h3', {}, `シート ${sheet}`), h('span', { class: 'state' }, stateText)),
+    COLORS.map((c) => teamRow(round, sheet, c, judge, { allowActions })));
+  if (judge.status === 'decided' && judge.reason === 'min') {
+    card.append(h('p', { class: 'note' }, '合計が同値のため、良い方の投球（最小値）で判定'));
+  }
+  const tp = tiePanel(round, sheet, judge);
+  if (tp) card.append(tp);
+  return card;
+}
+
+function updatePair(round, sheet, patch) {
+  const key = pairKey(round, sheet);
+  const next = { ...(state.pairs[key] || {}), ...patch };
+  for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+  if (Object.keys(next).length) state.pairs[key] = next; else delete state.pairs[key];
+  persist();
+  renderAll();
+}
+
+/* ---------- 描画 ---------- */
+function renderAll() {
+  renderForm();
+  renderLive();
+  renderResults();
+  renderAdmin();
+}
+
+function renderLive() {
+  const box = $('#liveResult');
+  box.replaceChildren();
+  const round = form.round.trim();
+  if (round && state.entries.some((e) => e.round === round && e.sheet === form.sheet)) {
+    box.append(sheetCard(round, form.sheet));
+  }
+}
+
+function renderForm() {
+  $('#datetime').value = form.datetime;
+  $('#round').value = form.round;
+  $('#team').value = form.team;
+  for (const i of THROWS) {
+    for (const k of ['v', 'a', 'b']) $(`#${k}${i}`).value = form[`${k}${i}`];
+  }
+  $('#editBanner').hidden = !form.editingId;
+  $('#saveBtn').textContent = form.editingId ? '更新して確定' : '確定';
+
+  // シートボタン（設定に無いシートで編集中の場合も表示）
+  const sheets = sheetsFor(form.round.trim());
+  if (!sheets.includes(form.sheet)) sheets.push(form.sheet);
+  $('#sheetButtons').replaceChildren(...sheets.map((s) => h('button', { type: 'button', 'data-value': s }, s)));
+
+  // ラウンドチップ
+  $('#roundChips').replaceChildren(...rounds().slice(0, 6).map((r) =>
+    h('button', { type: 'button', onclick: () => { form.round = r; renderAll(); } }, r)));
+
+  syncPressed();
+}
+
+/** 2点計測の中心距離を、現在の入力値と設定半径から求める。 */
+function computeTwoPoint(i) {
+  const a = parseValue(form[`a${i}`]);
+  const b = parseValue(form[`b${i}`]);
+  if (a == null || b == null) return { empty: !form[`a${i}`].trim() && !form[`b${i}`].trim(), value: null };
+  return { empty: false, value: twoPointDistance(a, b, state.settings.radius), a, b };
+}
+
+function updateCalc(i) {
+  const el = $(`#calc${i}`);
+  el.className = 'calc';
+  if (form[`method${i}`] !== 'two') { el.textContent = ''; return; }
+  const r = computeTwoPoint(i);
+  if (r.empty) { el.textContent = ''; return; }
+  if (r.value == null) {
+    el.classList.add('bad');
+    el.textContent = '計算できません。A・B の距離を確認してください';
+    return;
+  }
+  el.textContent = `中心まで ${r.value.toFixed(1)} cm`;
+}
+
+function syncPressed() {
+  $$('.seg[data-field]').forEach((seg) => {
+    const current = String(form[seg.dataset.field]);
+    $$('button', seg).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.value === current)));
+  });
+  for (const i of THROWS) {
+    const two = form[`method${i}`] === 'two';
+    $(`#direct${i}`).hidden = two;
+    $(`#two${i}`).hidden = !two;
+    updateCalc(i);
+  }
+}
+
+function renderResults() {
+  const list = rounds();
+  const sel = $('#viewRound');
+  if (!list.includes(state.ui.viewRound)) state.ui.viewRound = list.includes(form.round.trim()) ? form.round.trim() : (list[0] || '');
+  sel.replaceChildren(...(list.length ? list : ['']).map((r) =>
+    h('option', { value: r, selected: r === state.ui.viewRound }, r || '（データなし）')));
+
+  const round = state.ui.viewRound;
+  const cards = $('#cards');
+  cards.replaceChildren();
+  if (!round) {
+    $('#summaryLine').textContent = 'まだデータがありません。「入力」タブから登録してください。';
+    return;
+  }
+  const sheets = sheetsFor(round);
+  const judges = sheets.map((s) => getJudge(round, s));
+  const decided = judges.filter((j) => j.status === 'decided').length;
+  const ties = judges.filter((j) => j.status === 'tie').length;
+  $('#summaryLine').textContent = `判定済み ${decided} / ${sheets.length} シート${ties ? `（同点 ${ties}）` : ''}`;
+  sheets.forEach((s) => cards.append(sheetCard(round, s)));
+}
+
+function renderAdmin() {
+  $('#sheetConfig').replaceChildren(...state.settings.sheets.map((s) =>
+    h('button', {
+      type: 'button', 'aria-pressed': 'true', title: 'タップで削除',
+      onclick: () => removeSheet(s),
+    }, `${s} ✕`)));
+  $('#clientId').value = state.settings.clientId || '';
+  $('#radius').value = String(state.settings.radius);
+  const list = rounds();
+  $('#deleteRound').replaceChildren(...(list.length ? list : ['']).map((r) => h('option', { value: r }, r || '（データなし）')));
+}
+
+/* ---------- 入力フォーム ---------- */
+function showError(msg) {
+  const el = $('#formError');
+  el.textContent = msg || '';
+  el.hidden = !msg;
+}
+
+function resetValues() {
+  form.team = '';
+  for (const i of THROWS) {
+    form[`method${i}`] = 'direct';
+    form[`v${i}`] = ''; form[`a${i}`] = ''; form[`b${i}`] = '';
+  }
+}
+
+function startNew(round, sheet, color) {
+  form.editingId = null;
+  form.round = round; form.sheet = sheet; form.color = color;
+  form.datetime = nowLocal();
+  resetValues();
+  showError('');
+  showTab('input');
+  renderAll();
+  $('#throw1').scrollIntoView({ block: 'center' });
+}
+
+function startEdit(id) {
+  const e = state.entries.find((x) => x.id === id);
+  if (!e) return;
+  Object.assign(form, {
+    editingId: e.id, datetime: e.datetime, round: e.round, sheet: e.sheet, color: e.color, team: e.team || '',
+  });
+  e.throws.forEach((t, idx) => {
+    const i = idx + 1;
+    form[`method${i}`] = t.method;
+    form[`v${i}`] = t.method === 'direct' ? String(t.value) : '';
+    form[`a${i}`] = t.method === 'two' ? String(t.a) : '';
+    form[`b${i}`] = t.method === 'two' ? String(t.b) : '';
+  });
+  showError('');
+  showTab('input');
+  renderAll();
+  window.scrollTo({ top: 0 });
+}
+
+function cancelEdit() {
+  form.editingId = null;
+  resetValues();
+  showError('');
+  renderAll();
+}
+
+function deleteEntry(id) {
+  const e = state.entries.find((x) => x.id === id);
+  if (!e || !confirm(`シート${e.sheet} ${COLOR_LABEL[e.color]}のデータを削除しますか？`)) return;
+  state.entries = state.entries.filter((x) => x.id !== id);
+  delete state.pairs[pairKey(e.round, e.sheet)];
+  if (form.editingId === id) { form.editingId = null; resetValues(); }
+  persist();
+  renderAll();
+}
+
+/** フォームの1投分を検証して { throw } か { error } を返す。 */
+function readThrow(i) {
+  const label = `${i}投目の`;
+  const turn = TURNS[i];
+
+  if (form[`method${i}`] === 'two') {
+    const a = parseValue(form[`a${i}`]);
+    const b = parseValue(form[`b${i}`]);
+    if (a == null || b == null) return { error: `${label}点A・点Bの距離を 0〜${NO_TOUCH} の数値で入力してください` };
+    const value = twoPointDistance(a, b, state.settings.radius);
+    if (value == null) return { error: `${label}点A・点Bの距離から中心までの距離を計算できません。入力値を確認してください` };
+    return { throw: { turn, method: 'two', a, b, value } };
+  }
+  const value = parseValue(form[`v${i}`]);
+  if (value == null) return { error: `${label}中心からの距離は 0〜${NO_TOUCH} の数値（小数第1位まで）で入力してください` };
+  return { throw: { turn, method: 'direct', value } };
+}
+
+function submitForm(ev) {
+  ev.preventDefault();
+  const round = form.round.trim();
+  if (!form.datetime) return showError('日時を入力してください');
+  if (!round) return showError('ラウンドを入力してください');
+  if (!form.sheet) return showError('シートを選択してください');
+
+  const throws = [];
+  for (const i of THROWS) {
+    const r = readThrow(i);
+    if (r.error) return showError(r.error);
+    throws.push(r.throw);
+  }
+
+  const entry = {
+    id: form.editingId || uid(),
+    datetime: form.datetime, round, sheet: form.sheet, color: form.color,
+    team: form.team.trim(), throws,
+  };
+
+  const dup = state.entries.find((e) => e.id !== entry.id && e.round === round && e.sheet === entry.sheet && e.color === entry.color);
+  if (dup && !confirm(`シート${entry.sheet}の${COLOR_LABEL[entry.color]}は入力済みです。上書きしますか？`)) return;
+
+  const old = state.entries.find((e) => e.id === entry.id);
+  state.entries = state.entries.filter((e) => e.id !== entry.id && e.id !== dup?.id);
+  state.entries.push(entry);
+  // 手動指定・追加計測は、データが変わったらクリア
+  delete state.pairs[pairKey(round, entry.sheet)];
+  if (old) delete state.pairs[pairKey(old.round, old.sheet)];
+
+  state.ui = { ...state.ui, round, sheet: entry.sheet, viewRound: round };
+  persist();
+
+  // 次の入力へ: 未入力の色があればそれを選択
+  form.editingId = null;
+  form.datetime = nowLocal();
+  resetValues();
+  const missing = COLORS.find((c) => !findEntry(round, entry.sheet, c));
+  if (missing) form.color = missing;
+  showError('');
+  renderAll();
+  toast('保存しました');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ---------- 管理 ---------- */
+function removeSheet(s) {
+  if (state.settings.sheets.length <= 1) return toast('シートは最低1つ必要です');
+  state.settings.sheets = state.settings.sheets.filter((x) => x !== s);
+  if (form.sheet === s && !state.entries.some((e) => e.sheet === s)) form.sheet = state.settings.sheets[0];
+  persist();
+  renderAll();
+}
+
+function addSheet() {
+  const input = $('#newSheet');
+  const name = input.value.normalize('NFKC').trim().toUpperCase();
+  if (!name) return;
+  if (state.settings.sheets.includes(name)) return toast('既に登録されています');
+  state.settings.sheets.push(name);
+  input.value = '';
+  persist();
+  renderAll();
+}
+
+function changeRadius(ev) {
+  const raw = ev.target.value.normalize('NFKC').trim().replace(',', '.');
+  const n = Number(raw);
+  if (!raw || !Number.isFinite(n) || n < 10 || n > 200) {
+    toast('半径は 10〜200 cm の数値で入力してください');
+    ev.target.value = String(state.settings.radius);
+    return;
+  }
+  state.settings.radius = n;
+  persist();
+  syncPressed();
+  toast('保存しました（既に入力済みの値は再計算されません）');
+}
+
+function deleteRound() {
+  const round = $('#deleteRound').value;
+  if (!round) return;
+  const count = state.entries.filter((e) => e.round === round).length;
+  if (!confirm(`ラウンド「${round}」の ${count} 件を削除します。元に戻せません。よろしいですか？`)) return;
+  state.entries = state.entries.filter((e) => e.round !== round);
+  for (const k of Object.keys(state.pairs)) if (k.startsWith(`${round}\u0000`)) delete state.pairs[k];
+  persist();
+  renderAll();
+  toast('削除しました');
+}
+
+function deleteAll() {
+  if (!confirm('全ラウンドのデータをすべて削除します。元に戻せません。よろしいですか？')) return;
+  if (!confirm('本当に削除しますか？（CSV出力済みか確認してください）')) return;
+  state.entries = [];
+  state.pairs = {};
+  state.ui.viewRound = '';
+  form.editingId = null;
+  resetValues();
+  persist();
+  renderAll();
+  toast('全データを削除しました');
+}
+
+/* ---------- CSV出力 ---------- */
+function currentCsv() {
+  const round = state.ui.viewRound;
+  if (!round || !state.entries.some((e) => e.round === round)) {
+    toast('出力するデータがありません');
+    return null;
+  }
+  return {
+    round,
+    csv: buildCsv(state.entries, state.pairs, round, state.settings.sheets),
+    fileName: csvFileName(round),
+  };
+}
+
+function downloadCsv({ csv, fileName }) {
+  const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = h('a', { href: url, download: fileName });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+async function exportToDrive() {
+  const out = currentCsv();
+  if (!out) return;
+  const clientId = (state.settings.clientId || GOOGLE_CLIENT_ID || '').trim();
+  const fallback = (reason) => {
+    if (confirm(`${reason}\nCSVを端末にダウンロードしますか？`)) downloadCsv(out);
+  };
+  if (!clientId) return fallback('Google の OAuth クライアントIDが未設定です（管理タブで設定できます）。');
+  if (!navigator.onLine) return fallback('オフラインのため Google Drive に保存できません。');
+
+  const btn = $('#exportDrive');
+  btn.disabled = true;
+  btn.textContent = 'アップロード中…';
+  try {
+    const file = await uploadToDrive({ clientId, fileName: out.fileName, csv: out.csv });
+    toast('Google Driveに保存しました', file.webViewLink ? { href: file.webViewLink, label: 'ファイルを開く' } : null);
+  } catch (err) {
+    fallback(`Google Driveへの保存に失敗しました: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Google DriveへCSV出力';
+  }
+}
+
+/* ---------- タブ・イベント ---------- */
+function showTab(name) {
+  $$('.tab').forEach((t) => { t.hidden = t.id !== `tab-${name}`; });
+  $$('.tabbar button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+  if (name === 'results') renderResults();
+  window.scrollTo({ top: 0 });
+}
+
+function bind() {
+  $$('.tabbar button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+  // セグメント選択（シート/色/計測方法）
+  document.addEventListener('click', (ev) => {
+    const btn = ev.target.closest('.seg[data-field] button');
+    if (!btn || !btn.dataset.value) return;
+    const field = btn.closest('.seg').dataset.field;
+    form[field] = btn.dataset.value;
+    syncPressed();
+    if (field === 'sheet') renderLive();
+    const method = /^method([12])$/.exec(field);
+    if (method) $(`#${form[field] === 'two' ? 'a' : 'v'}${method[1]}`).focus();
+  });
+
+  // 199.6 / 0.0 のワンタップ入力
+  $$('.quick').forEach((b) => b.addEventListener('click', () => {
+    const key = b.dataset.target;
+    form[key] = b.dataset.set;
+    $(`#${key}`).value = b.dataset.set;
+  }));
+
+  $('#datetime').addEventListener('input', (e) => { form.datetime = e.target.value; });
+  $('#round').addEventListener('input', (e) => { form.round = e.target.value; renderLive(); });
+  $('#team').addEventListener('input', (e) => { form.team = e.target.value; });
+  for (const i of THROWS) {
+    for (const k of ['v', 'a', 'b']) {
+      $(`#${k}${i}`).addEventListener('input', (e) => { form[`${k}${i}`] = e.target.value; updateCalc(i); });
+    }
+  }
+  $('#entryForm').addEventListener('submit', submitForm);
+  $('#cancelEdit').addEventListener('click', cancelEdit);
+
+  $('#viewRound').addEventListener('change', (e) => { state.ui.viewRound = e.target.value; persist(); renderResults(); });
+  $('#exportDrive').addEventListener('click', exportToDrive);
+  $('#exportLocal').addEventListener('click', () => { const out = currentCsv(); if (out) downloadCsv(out); });
+
+  $('#addSheet').addEventListener('click', addSheet);
+  $('#newSheet').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addSheet(); } });
+  $('#radius').addEventListener('change', changeRadius);
+  $('#clientId').addEventListener('change', (e) => { state.settings.clientId = e.target.value.trim(); persist(); toast('保存しました'); });
+  $('#deleteRoundBtn').addEventListener('click', deleteRound);
+  $('#deleteAllBtn').addEventListener('click', deleteAll);
+
+  const net = () => {
+    const el = $('#netStatus');
+    el.textContent = navigator.onLine ? 'オンライン' : 'オフライン（端末に保存中）';
+    el.classList.toggle('offline', !navigator.onLine);
+  };
+  window.addEventListener('online', net);
+  window.addEventListener('offline', net);
+  net();
+}
+
+bind();
+renderAll();
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  navigator.serviceWorker.register('sw.js').catch(() => { /* オフライン対応なしで継続 */ });
+}
+
+})();
+</script>
+</body>
+</html>

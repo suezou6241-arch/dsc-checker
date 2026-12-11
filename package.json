@@ -1,0 +1,12 @@
+{
+  "name": "dsc-checker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "npx --yes serve . -l 8080",
+    "build": "node tools/build-single.mjs",
+    "site": "node tools/make-site.mjs",
+    "test": "node --test tests/logic.test.js"
+  }
+}
