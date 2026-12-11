@@ -1,5 +1,6 @@
 // LocalStorage への永続化
-// v2: 1エントリ=必ず2投(CW/CCW)、投ごとに計測方式(direct/two)。v1 のデータは形式が異なるため読み込まない。
+// v2: 1エントリ=[1投目(CW), 2投目(CCW)]。投ごとに計測方式(direct/two)。片方が null の一時保存を許す。
+// v1 のデータは形式が異なるため読み込まない。
 import {
   DEFAULT_RADIUS, DEFAULT_MAX_ROUNDS, MAX_ROUNDS_LIMIT, DEFAULT_OFFSET, OFFSET_LIMIT,
 } from './logic.js';
@@ -14,7 +15,7 @@ const defaults = () => ({
     tournamentName: '', maxRounds: DEFAULT_MAX_ROUNDS,
     showTeamName: true, offset: DEFAULT_OFFSET,
   },
-  ui: { round: '', sheet: 'A', viewRound: '' },
+  ui: { round: '', sheet: 'A', viewRound: '', phase: '1' },
 });
 
 export function load() {
@@ -38,7 +39,7 @@ export function load() {
       entries: Array.isArray(d.entries) ? d.entries.filter(validEntry) : [],
       pairs: d.pairs && typeof d.pairs === 'object' ? d.pairs : {},
       settings,
-      ui: { ...base.ui, ...(d.ui || {}) },
+      ui: validUi({ ...base.ui, ...(d.ui || {}) }),
     };
   } catch {
     return base;
@@ -55,14 +56,21 @@ export function save(state) {
   }
 }
 
+function validUi(ui) {
+  if (!['1', '2', 'both'].includes(ui.phase)) ui.phase = '1';
+  return ui;
+}
+
 function validThrow(t) {
   return t && (t.turn === 'CW' || t.turn === 'CCW') && typeof t.value === 'number'
     && (t.method === 'direct' || (t.method === 'two' && typeof t.a === 'number' && typeof t.b === 'number'));
 }
 
 function validEntry(e) {
+  // throws は [1投目, 2投目]。一時保存のため片方は null でもよい（両方 null は不可）
   return e && typeof e.id === 'string' && typeof e.round === 'string' && typeof e.sheet === 'string'
     && (e.color === 'Red' || e.color === 'Yellow')
-    && Array.isArray(e.throws) && e.throws.length === 2 && e.throws.every(validThrow)
+    && Array.isArray(e.throws) && e.throws.length === 2
+    && e.throws.every((t) => t === null || validThrow(t)) && e.throws.some(Boolean)
     && typeof e.datetime === 'string';
 }

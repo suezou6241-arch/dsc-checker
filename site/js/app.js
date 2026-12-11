@@ -1,7 +1,7 @@
 import {
   COLORS, COLOR_LABEL, NO_TOUCH, parseValue, fmt, pairKey, summarize, judgePair,
   twoPointDistance, sheetOrderIndex, buildCsv, csvFileName,
-  MAX_ROUNDS_LIMIT, roundLabel, OFFSET_LIMIT,
+  MAX_ROUNDS_LIMIT, roundLabel, OFFSET_LIMIT, isComplete,
 } from './logic.js';
 import * as store from './store.js';
 import { uploadToDrive } from './drive.js';
@@ -20,6 +20,7 @@ const form = {
   round: state.ui.round || roundLabel(1),
   sheet: state.ui.sheet || state.settings.sheets[0] || 'A',
   color: 'Red',
+  phase: state.ui.phase || '1', // 入力する投: '1' | '2' | 'both'
   team: '',
   method1: 'direct', method2: 'direct',
   v1: '', v2: '', // 1点計測: 中心からの距離
@@ -90,6 +91,7 @@ const TURNS = { 1: 'CW', 2: 'CCW' };
 function throwLines(e) {
   const add = state.settings.offset;
   return e.throws.map((t, i) => {
+    if (!t) return `${i + 1}投目 未入力`;
     const two = t.method === 'two' ? `（2点 A ${t.a.toFixed(1)} / B ${t.b.toFixed(1)}）` : '';
     // 実測値 → 加算後の値
     const adjusted = add ? ` → ${(t.value + add).toFixed(1)}` : '';
@@ -103,7 +105,9 @@ function teamRow(round, sheet, color, judge, { allowActions }) {
   const row = h('div', { class: 'team-row' },
     h('span', { class: `dot dot-${color.toLowerCase()}`, 'aria-hidden': 'true' }),
     h('span', { class: 'team-name' }, `${label}${entry?.team ? `（${COLOR_LABEL[color]}）` : ''}`),
-    h('span', { class: 'team-total' }, entry ? [fmt(summarize(entry, state.settings.offset).total), h('small', {}, ' cm')] : h('small', {}, '未入力')));
+    h('span', { class: 'team-total' }, !entry ? h('small', {}, '未入力')
+      : isComplete(entry) ? [fmt(summarize(entry, state.settings.offset).total), h('small', {}, ' cm')]
+        : h('small', {}, `${entry.throws[0] ? 1 : 2}投目のみ`)));
 
   if (entry) row.append(h('span', { class: 'team-detail' }, throwLines(entry)));
 
@@ -112,6 +116,10 @@ function teamRow(round, sheet, color, judge, { allowActions }) {
     const actions = h('div', { class: 'team-actions' }, badge);
     if (allowActions) {
       if (entry) {
+        if (!isComplete(entry)) {
+          const next = entry.throws[0] ? '2' : '1';
+          actions.append(h('button', { type: 'button', class: 'btn-small', onclick: () => startNew(round, sheet, color, next) }, `${next}投目を入力`));
+        }
         actions.append(
           h('button', { type: 'button', class: 'btn-small', onclick: () => startEdit(entry.id) }, '編集'),
           h('button', { type: 'button', class: 'btn-small', onclick: () => deleteEntry(entry.id) }, '削除'));
@@ -247,7 +255,6 @@ function renderForm() {
     for (const k of ['v', 'a', 'b']) $(`#${k}${i}`).value = form[`${k}${i}`];
   }
   $('#editBanner').hidden = !form.editingId;
-  $('#saveBtn').textContent = form.editingId ? '更新して確定' : '確定';
 
   // シートボタン（設定に無いシートで編集中の場合も表示）
   const sheets = sheetsFor(form.round.trim());
@@ -284,6 +291,9 @@ function syncPressed() {
     const current = String(form[seg.dataset.field]);
     $$('button', seg).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.value === current)));
   });
+  $('#throw1').hidden = form.phase === '2';
+  $('#throw2').hidden = form.phase === '1';
+  $('#saveBtn').textContent = `${form.editingId ? '更新して' : ''}${form.phase === 'both' ? '確定' : `${form.phase}投目を保存`}`;
   for (const i of THROWS) {
     const two = form[`method${i}`] === 'two';
     $(`#direct${i}`).hidden = two;
@@ -346,9 +356,10 @@ function resetValues() {
   }
 }
 
-function startNew(round, sheet, color) {
+function startNew(round, sheet, color, phase) {
   form.editingId = null;
   form.round = round; form.sheet = sheet; form.color = color;
+  if (phase) { form.phase = phase; state.ui.phase = phase; persist(); }
   form.datetime = nowLocal();
   resetValues();
   showError('');
@@ -360,10 +371,14 @@ function startNew(round, sheet, color) {
 function startEdit(id) {
   const e = state.entries.find((x) => x.id === id);
   if (!e) return;
+  resetValues();
   Object.assign(form, {
     editingId: e.id, datetime: e.datetime, round: e.round, sheet: e.sheet, color: e.color, team: e.team || '',
+    // 片方だけの一時保存なら、未入力の投目を入力する状態で開く
+    phase: isComplete(e) ? 'both' : (e.throws[0] ? '2' : '1'),
   });
   e.throws.forEach((t, idx) => {
+    if (!t) return;
     const i = idx + 1;
     form[`method${i}`] = t.method;
     form[`v${i}`] = t.method === 'direct' ? String(t.value) : '';
@@ -417,43 +432,74 @@ function submitForm(ev) {
   if (!round) return showError('ラウンドを選択してください');
   if (!form.sheet) return showError('シートを選択してください');
 
-  const throws = [];
-  for (const i of THROWS) {
+  // 入力する投（1投目のみ / 2投目のみ / 両方）だけを検証して保存する
+  const phase = form.phase;
+  const targets = phase === 'both' ? THROWS : [Number(phase)];
+  const fresh = {};
+  for (const i of targets) {
     const r = readThrow(i);
     if (r.error) return showError(r.error);
-    throws.push(r.throw);
+    fresh[i] = r.throw;
   }
 
+  const old = state.entries.find((e) => e.id === form.editingId);
+  const dup = state.entries.find((e) => e.id !== old?.id && e.round === round && e.sheet === form.sheet && e.color === form.color);
+
+  // 同じシート・色が入力済みなら、未入力の投目を追加する（同じ投目を上書きする場合のみ確認）
+  const base = old || dup;
+  const overwrite = dup && targets.some((i) => dup.throws[i - 1]);
+  if (dup && (old || overwrite)) {
+    const what = old ? '入力済みです' : `${targets.filter((i) => dup.throws[i - 1]).join('・')}投目は入力済みです`;
+    if (!confirm(`シート${form.sheet}の${COLOR_LABEL[form.color]}は${what}。上書きしますか？`)) return;
+  }
+
+  const throws = base ? [...base.throws] : [null, null];
+  for (const i of targets) throws[i - 1] = fresh[i];
+
   const entry = {
-    id: form.editingId || uid(),
-    // 日時は画面に出さず、新規は確定時刻、編集は元の日時を保持する
-    datetime: form.editingId ? form.datetime : nowLocal(), round, sheet: form.sheet, color: form.color,
-    team: form.team.trim(), throws,
+    id: base?.id || uid(),
+    // 日時は画面に出さず、新規は確定時刻、既存データへの追加・編集は元の日時を保持する
+    datetime: base?.datetime || nowLocal(), round, sheet: form.sheet, color: form.color,
+    team: old ? form.team.trim() : (form.team.trim() || base?.team || ''), throws,
   };
 
-  const dup = state.entries.find((e) => e.id !== entry.id && e.round === round && e.sheet === entry.sheet && e.color === entry.color);
-  if (dup && !confirm(`シート${entry.sheet}の${COLOR_LABEL[entry.color]}は入力済みです。上書きしますか？`)) return;
-
-  const old = state.entries.find((e) => e.id === entry.id);
   state.entries = state.entries.filter((e) => e.id !== entry.id && e.id !== dup?.id);
   state.entries.push(entry);
   // 手動指定・追加計測は、データが変わったらクリア
   delete state.pairs[pairKey(round, entry.sheet)];
   if (old) delete state.pairs[pairKey(old.round, old.sheet)];
 
-  state.ui = { ...state.ui, round, sheet: entry.sheet, viewRound: round };
-  persist();
-
-  // 次の入力へ: 未入力の色があればそれを選択
+  // 次の入力へ: 同じ投目が未入力の次のシート・色を選択（1投目→全シート、2投目→全シートの順で進める）
   form.editingId = null;
   form.datetime = nowLocal();
   resetValues();
-  const missing = COLORS.find((c) => !findEntry(round, entry.sheet, c));
-  if (missing) form.color = missing;
+  const advanced = advanceTarget(round, entry, targets);
+  state.ui = { ...state.ui, round, sheet: form.sheet, viewRound: round, phase };
+  persist();
   showError('');
   renderAll();
-  toast('保存しました');
+  const label = phase === 'both' ? '' : `${phase}投目を`;
+  toast(`${label}保存しました${advanced ? '' : `（全シート${phase === 'both' ? '' : `の${phase}投目`}が入力済みです）`}`);
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/** 保存した次に入力するシート・色を選ぶ。入力する投目がまだ空の枠を、シート順→色順で循環して探す。 */
+function advanceTarget(round, entry, targets) {
+  const lacks = (sheet, color) => {
+    const e = findEntry(round, sheet, color);
+    return !e || targets.some((i) => !e.throws[i - 1]);
+  };
+  const slots = sheetsFor(round).flatMap((s) => COLORS.map((c) => [s, c]));
+  const at = slots.findIndex(([s, c]) => s === entry.sheet && c === entry.color);
+  for (let k = 1; k < slots.length; k++) {
+    const [s, c] = slots[(at + k) % slots.length];
+    if (lacks(s, c)) {
+      form.sheet = s;
+      form.color = c;
+      return true;
+    }
+  }
+  return false;
 }
 
 /* ---------- 管理 ---------- */
@@ -622,6 +668,7 @@ function bind() {
     if (!btn || !btn.dataset.value) return;
     const field = btn.closest('.seg').dataset.field;
     form[field] = btn.dataset.value;
+    if (field === 'phase') { state.ui.phase = form.phase; persist(); }
     syncPressed();
     if (field === 'sheet') renderLive();
     const method = /^method([12])$/.exec(field);

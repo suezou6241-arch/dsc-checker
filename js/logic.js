@@ -67,13 +67,16 @@ export function twoPointDistance(a, b, r = DEFAULT_RADIUS) {
   return Math.round(Math.hypot(x, y) * 10) / 10;
 }
 
+/** 1投目・2投目が両方入力済みか。throws は [1投目|null, 2投目|null]（片方だけの一時保存を許す）。 */
+export const isComplete = (entry) => !!entry && entry.throws.length === 2 && entry.throws.every(Boolean);
+
 /**
  * エントリの集計値（tenths）。offsetCm は各投の実測値に加算する値（cm）。
  * 保存データは実測値のまま持ち、集計時に加算する。
  */
 export function summarize(entry, offsetCm = 0) {
   const add = toTenths(offsetCm);
-  const tenths = entry.throws.map((t) => toTenths(t.value) + add);
+  const tenths = entry.throws.filter(Boolean).map((t) => toTenths(t.value) + add);
   return {
     tenths,
     total: tenths.reduce((a, b) => a + b, 0),
@@ -95,8 +98,8 @@ export function judgePair(red, yellow, extra = {}, offsetCm = 0) {
     status: 'pending', hammer: null, first: null, reason: null,
     missing: [], totals: {},
   };
-  if (!red) res.missing.push('Red');
-  if (!yellow) res.missing.push('Yellow');
+  if (!isComplete(red)) res.missing.push('Red');
+  if (!isComplete(yellow)) res.missing.push('Yellow');
   if (res.missing.length) return res;
 
   const s = { Red: summarize(red, offsetCm), Yellow: summarize(yellow, offsetCm) };
@@ -189,7 +192,7 @@ export function buildCsv(entries, pairs, round, sheets = [], offsetCm = 0) {
       csvCell(e.color),
       ...throwCells(e.throws[0]),
       ...throwCells(e.throws[1]),
-      csvCell(fmt(summarize(e, offsetCm).total), { text: false }),
+      csvCell(isComplete(e) ? fmt(summarize(e, offsetCm).total) : '', { text: false }),
       csvCell(resultLabel(judge, e.color)),
     ].join(','));
   }

@@ -49,7 +49,16 @@
           <input type="text" id="team" maxlength="30" autocomplete="off" placeholder="チーム名（任意）">
         </div>
 
-        <p class="hint">各チーム、1投目は時計回り・2投目は反時計回り。2投の中心からの距離の合計で判定します。</p>
+        <div class="field">
+          <span class="label">入力する投</span>
+          <div class="seg" data-field="phase" role="group" aria-label="入力する投">
+            <button type="button" data-value="1">1投目</button>
+            <button type="button" data-value="2">2投目</button>
+            <button type="button" data-value="both">1・2投目</button>
+          </div>
+        </div>
+
+        <p class="hint">各チーム、1投目は時計回り・2投目は反時計回り。2投の中心からの距離の合計で判定します。1投目だけ・2投目だけの保存もでき、あとから残りを入力できます。</p>
 
         <fieldset class="throw" id="throw1">
           <legend>1投目：時計回り (CW / インターン)</legend>
