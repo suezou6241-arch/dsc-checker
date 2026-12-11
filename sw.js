@@ -1,5 +1,5 @@
 // アプリシェルをキャッシュしてオフライン動作させる（stale-while-revalidate）
-const CACHE = 'dsc-checker-v3';
+const CACHE = 'dsc-checker-v4';
 const ASSETS = [
   './', './index.html', './style.css', './manifest.webmanifest', './icon.svg',
   './icon-180.png', './icon-192.png', './icon-512.png',

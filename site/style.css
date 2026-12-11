@@ -56,6 +56,11 @@ button { font: inherit; cursor: pointer; }
 .seg .c-red[aria-pressed=true] { background: var(--red); color: #fff; border-color: var(--red); }
 .seg .c-yellow[aria-pressed=true] { background: var(--yellow); color: #111; border-color: #b88f00; }
 
+.tournament-title {
+  margin: 0 0 12px; padding: 8px 10px; font-size: 18px; text-align: center;
+  color: var(--navy); border-bottom: 3px solid var(--navy); overflow-wrap: anywhere;
+}
+
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .chips button {
   min-height: 40px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel);

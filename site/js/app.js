@@ -1,6 +1,7 @@
 import {
   COLORS, COLOR_LABEL, NO_TOUCH, parseValue, fmt, pairKey, summarize, judgePair,
   twoPointDistance, sheetOrderIndex, buildCsv, csvFileName,
+  MAX_ROUNDS_LIMIT, roundLabel,
 } from './logic.js';
 import * as store from './store.js';
 import { uploadToDrive } from './drive.js';
@@ -16,7 +17,7 @@ let state = store.load();
 const form = {
   editingId: null,
   datetime: nowLocal(),
-  round: state.ui.round || '',
+  round: state.ui.round || roundLabel(1),
   sheet: state.ui.sheet || state.settings.sheets[0] || 'A',
   color: 'Red',
   team: '',
@@ -220,9 +221,23 @@ function renderLive() {
   }
 }
 
+/** ラウンド選択肢: Round 1〜最大。最大より先のデータや旧形式のラウンド名も選択中なら残す。 */
+function roundOptions() {
+  const list = Array.from({ length: state.settings.maxRounds }, (_, i) => roundLabel(i + 1));
+  if (form.round && !list.includes(form.round)) list.push(form.round);
+  return list;
+}
+
+function renderTitle() {
+  const el = $('#tournamentTitle');
+  const name = (state.settings.tournamentName || '').trim();
+  el.textContent = name;
+  el.hidden = !name;
+}
+
 function renderForm() {
-  $('#datetime').value = form.datetime;
-  $('#round').value = form.round;
+  renderTitle();
+  $('#round').replaceChildren(...roundOptions().map((r) => h('option', { value: r, selected: r === form.round }, r)));
   $('#team').value = form.team;
   for (const i of THROWS) {
     for (const k of ['v', 'a', 'b']) $(`#${k}${i}`).value = form[`${k}${i}`];
@@ -234,10 +249,6 @@ function renderForm() {
   const sheets = sheetsFor(form.round.trim());
   if (!sheets.includes(form.sheet)) sheets.push(form.sheet);
   $('#sheetButtons').replaceChildren(...sheets.map((s) => h('button', { type: 'button', 'data-value': s }, s)));
-
-  // ラウンドチップ
-  $('#roundChips').replaceChildren(...rounds().slice(0, 6).map((r) =>
-    h('button', { type: 'button', onclick: () => { form.round = r; renderAll(); } }, r)));
 
   syncPressed();
 }
@@ -307,6 +318,8 @@ function renderAdmin() {
     }, `${s} ✕`)));
   $('#clientId').value = state.settings.clientId || '';
   $('#radius').value = String(state.settings.radius);
+  $('#tournamentName').value = state.settings.tournamentName || '';
+  $('#maxRounds').value = String(state.settings.maxRounds);
   const list = rounds();
   $('#deleteRound').replaceChildren(...(list.length ? list : ['']).map((r) => h('option', { value: r }, r || '（データなし）')));
 }
@@ -394,8 +407,7 @@ function readThrow(i) {
 function submitForm(ev) {
   ev.preventDefault();
   const round = form.round.trim();
-  if (!form.datetime) return showError('日時を入力してください');
-  if (!round) return showError('ラウンドを入力してください');
+  if (!round) return showError('ラウンドを選択してください');
   if (!form.sheet) return showError('シートを選択してください');
 
   const throws = [];
@@ -407,7 +419,8 @@ function submitForm(ev) {
 
   const entry = {
     id: form.editingId || uid(),
-    datetime: form.datetime, round, sheet: form.sheet, color: form.color,
+    // 日時は画面に出さず、新規は確定時刻、編集は元の日時を保持する
+    datetime: form.editingId ? form.datetime : nowLocal(), round, sheet: form.sheet, color: form.color,
     team: form.team.trim(), throws,
   };
 
@@ -468,6 +481,27 @@ function changeRadius(ev) {
   persist();
   syncPressed();
   toast('保存しました（既に入力済みの値は再計算されません）');
+}
+
+function changeTournamentName(ev) {
+  state.settings.tournamentName = ev.target.value.trim();
+  persist();
+  renderTitle();
+  toast('保存しました');
+}
+
+function changeMaxRounds(ev) {
+  const raw = ev.target.value.normalize('NFKC').trim();
+  const n = Number(raw);
+  if (!/^\d+$/.test(raw) || n < 1 || n > MAX_ROUNDS_LIMIT) {
+    toast(`ラウンド数は 1〜${MAX_ROUNDS_LIMIT} の整数で入力してください`);
+    ev.target.value = String(state.settings.maxRounds);
+    return;
+  }
+  state.settings.maxRounds = n;
+  persist();
+  renderAll();
+  toast('保存しました');
 }
 
 function deleteRound() {
@@ -573,8 +607,7 @@ function bind() {
     $(`#${key}`).value = b.dataset.set;
   }));
 
-  $('#datetime').addEventListener('input', (e) => { form.datetime = e.target.value; });
-  $('#round').addEventListener('input', (e) => { form.round = e.target.value; renderLive(); });
+  $('#round').addEventListener('change', (e) => { form.round = e.target.value; renderAll(); });
   $('#team').addEventListener('input', (e) => { form.team = e.target.value; });
   for (const i of THROWS) {
     for (const k of ['v', 'a', 'b']) {
@@ -591,6 +624,8 @@ function bind() {
   $('#addSheet').addEventListener('click', addSheet);
   $('#newSheet').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addSheet(); } });
   $('#radius').addEventListener('change', changeRadius);
+  $('#tournamentName').addEventListener('change', changeTournamentName);
+  $('#maxRounds').addEventListener('change', changeMaxRounds);
   $('#clientId').addEventListener('change', (e) => { state.settings.clientId = e.target.value.trim(); persist(); toast('保存しました'); });
   $('#deleteRoundBtn').addEventListener('click', deleteRound);
   $('#deleteAllBtn').addEventListener('click', deleteAll);

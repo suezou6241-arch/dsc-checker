@@ -14,6 +14,12 @@ export const COLOR_LABEL = { Red: '赤', Yellow: '黄' };
 /** 4フィート円（直径 121.92cm）の半径 cm */
 export const DEFAULT_RADIUS = 60.96;
 
+/** ラウンド数（管理タブで指定）の既定値と上限 */
+export const DEFAULT_MAX_ROUNDS = 10;
+export const MAX_ROUNDS_LIMIT = 50;
+/** ラウンド選択肢の名称（例: Round 1） */
+export const roundLabel = (n) => `Round ${n}`;
+
 export const CSV_HEADER = [
   '日時', 'ラウンド', 'シート', 'ストーンカラー',
   '1投目_ターン', '1投目_計測方式', '1投目_点A距離(cm)', '1投目_点B距離(cm)', '1投目_中心距離(cm)',

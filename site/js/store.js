@@ -1,13 +1,16 @@
 // LocalStorage への永続化
 // v2: 1エントリ=必ず2投(CW/CCW)、投ごとに計測方式(direct/two)。v1 のデータは形式が異なるため読み込まない。
-import { DEFAULT_RADIUS } from './logic.js';
+import { DEFAULT_RADIUS, DEFAULT_MAX_ROUNDS, MAX_ROUNDS_LIMIT } from './logic.js';
 
 const KEY = 'dsc_checker_v2';
 
 const defaults = () => ({
   entries: [],
   pairs: {}, // { [pairKey]: { override?, tiebreak? } }
-  settings: { sheets: ['A', 'B', 'C', 'D', 'E', 'F'], clientId: '', radius: DEFAULT_RADIUS },
+  settings: {
+    sheets: ['A', 'B', 'C', 'D', 'E', 'F'], clientId: '', radius: DEFAULT_RADIUS,
+    tournamentName: '', maxRounds: DEFAULT_MAX_ROUNDS,
+  },
   ui: { round: '', sheet: 'A', viewRound: '' },
 });
 
@@ -20,6 +23,10 @@ export function load() {
     const settings = { ...base.settings, ...(d.settings || {}) };
     if (!Array.isArray(settings.sheets) || !settings.sheets.length) settings.sheets = base.settings.sheets;
     if (!(settings.radius > 0)) settings.radius = DEFAULT_RADIUS;
+    if (typeof settings.tournamentName !== 'string') settings.tournamentName = '';
+    if (!Number.isInteger(settings.maxRounds) || settings.maxRounds < 1 || settings.maxRounds > MAX_ROUNDS_LIMIT) {
+      settings.maxRounds = DEFAULT_MAX_ROUNDS;
+    }
     return {
       entries: Array.isArray(d.entries) ? d.entries.filter(validEntry) : [],
       pairs: d.pairs && typeof d.pairs === 'object' ? d.pairs : {},

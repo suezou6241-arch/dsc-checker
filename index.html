@@ -22,6 +22,7 @@
   <main>
     <!-- ===== 入力 ===== -->
     <section id="tab-input" class="tab">
+      <h2 id="tournamentTitle" class="tournament-title" hidden></h2>
       <div id="liveResult" aria-live="polite"></div>
       <div id="editBanner" class="banner" hidden>
         <span>既存データを編集中です</span>
@@ -30,14 +31,8 @@
 
       <form id="entryForm" novalidate>
         <div class="field">
-          <label for="datetime">日時</label>
-          <input type="datetime-local" id="datetime" required>
-        </div>
-
-        <div class="field">
           <label for="round">ラウンド</label>
-          <input type="text" id="round" maxlength="40" autocomplete="off" placeholder="例: Round 1 / 予選1 / 1" required>
-          <div id="roundChips" class="chips"></div>
+          <select id="round" required></select>
         </div>
 
         <div class="field">
@@ -121,6 +116,16 @@
 
     <!-- ===== 管理 ===== -->
     <section id="tab-admin" class="tab" hidden>
+      <div class="panel">
+        <h2>大会設定</h2>
+        <label for="tournamentName">大会名</label>
+        <input type="text" id="tournamentName" maxlength="60" autocomplete="off" placeholder="例: 第〇回〇〇カップ">
+        <p class="hint">入力タブの上部にタイトルとして表示されます。空欄なら表示しません。</p>
+        <label for="maxRounds">ラウンド数（最大）</label>
+        <input type="text" id="maxRounds" inputmode="numeric" autocomplete="off">
+        <p class="hint">入力タブのラウンド選択が Round 1 〜 Round N になります（1〜50）。</p>
+      </div>
+
       <div class="panel">
         <h2>シート設定</h2>
         <div id="sheetConfig" class="seg seg-wrap"></div>

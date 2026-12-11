@@ -67,6 +67,11 @@ button { font: inherit; cursor: pointer; }
 .seg .c-red[aria-pressed=true] { background: var(--red); color: #fff; border-color: var(--red); }
 .seg .c-yellow[aria-pressed=true] { background: var(--yellow); color: #111; border-color: #b88f00; }
 
+.tournament-title {
+  margin: 0 0 12px; padding: 8px 10px; font-size: 18px; text-align: center;
+  color: var(--navy); border-bottom: 3px solid var(--navy); overflow-wrap: anywhere;
+}
+
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .chips button {
   min-height: 40px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel);
@@ -166,6 +171,7 @@ button:disabled { opacity: .5; }
   <main>
     <!-- ===== 入力 ===== -->
     <section id="tab-input" class="tab">
+      <h2 id="tournamentTitle" class="tournament-title" hidden></h2>
       <div id="liveResult" aria-live="polite"></div>
       <div id="editBanner" class="banner" hidden>
         <span>既存データを編集中です</span>
@@ -174,14 +180,8 @@ button:disabled { opacity: .5; }
 
       <form id="entryForm" novalidate>
         <div class="field">
-          <label for="datetime">日時</label>
-          <input type="datetime-local" id="datetime" required>
-        </div>
-
-        <div class="field">
           <label for="round">ラウンド</label>
-          <input type="text" id="round" maxlength="40" autocomplete="off" placeholder="例: Round 1 / 予選1 / 1" required>
-          <div id="roundChips" class="chips"></div>
+          <select id="round" required></select>
         </div>
 
         <div class="field">
@@ -266,6 +266,16 @@ button:disabled { opacity: .5; }
     <!-- ===== 管理 ===== -->
     <section id="tab-admin" class="tab" hidden>
       <div class="panel">
+        <h2>大会設定</h2>
+        <label for="tournamentName">大会名</label>
+        <input type="text" id="tournamentName" maxlength="60" autocomplete="off" placeholder="例: 第〇回〇〇カップ">
+        <p class="hint">入力タブの上部にタイトルとして表示されます。空欄なら表示しません。</p>
+        <label for="maxRounds">ラウンド数（最大）</label>
+        <input type="text" id="maxRounds" inputmode="numeric" autocomplete="off">
+        <p class="hint">入力タブのラウンド選択が Round 1 〜 Round N になります（1〜50）。</p>
+      </div>
+
+      <div class="panel">
         <h2>シート設定</h2>
         <div id="sheetConfig" class="seg seg-wrap"></div>
         <div class="inline-form">
@@ -331,6 +341,12 @@ const NO_TOUCH = 199.6;
 const COLOR_LABEL = { Red: '赤', Yellow: '黄' };
 /** 4フィート円（直径 121.92cm）の半径 cm */
 const DEFAULT_RADIUS = 60.96;
+
+/** ラウンド数（管理タブで指定）の既定値と上限 */
+const DEFAULT_MAX_ROUNDS = 10;
+const MAX_ROUNDS_LIMIT = 50;
+/** ラウンド選択肢の名称（例: Round 1） */
+const roundLabel = (n) => `Round ${n}`;
 
 const CSV_HEADER = [
   '日時', 'ラウンド', 'シート', 'ストーンカラー',
@@ -517,7 +533,10 @@ const KEY = 'dsc_checker_v2';
 const defaults = () => ({
   entries: [],
   pairs: {}, // { [pairKey]: { override?, tiebreak? } }
-  settings: { sheets: ['A', 'B', 'C', 'D', 'E', 'F'], clientId: '', radius: DEFAULT_RADIUS },
+  settings: {
+    sheets: ['A', 'B', 'C', 'D', 'E', 'F'], clientId: '', radius: DEFAULT_RADIUS,
+    tournamentName: '', maxRounds: DEFAULT_MAX_ROUNDS,
+  },
   ui: { round: '', sheet: 'A', viewRound: '' },
 });
 
@@ -530,6 +549,10 @@ function load() {
     const settings = { ...base.settings, ...(d.settings || {}) };
     if (!Array.isArray(settings.sheets) || !settings.sheets.length) settings.sheets = base.settings.sheets;
     if (!(settings.radius > 0)) settings.radius = DEFAULT_RADIUS;
+    if (typeof settings.tournamentName !== 'string') settings.tournamentName = '';
+    if (!Number.isInteger(settings.maxRounds) || settings.maxRounds < 1 || settings.maxRounds > MAX_ROUNDS_LIMIT) {
+      settings.maxRounds = DEFAULT_MAX_ROUNDS;
+    }
     return {
       entries: Array.isArray(d.entries) ? d.entries.filter(validEntry) : [],
       pairs: d.pairs && typeof d.pairs === 'object' ? d.pairs : {},
@@ -686,7 +709,7 @@ let state = load();
 const form = {
   editingId: null,
   datetime: nowLocal(),
-  round: state.ui.round || '',
+  round: state.ui.round || roundLabel(1),
   sheet: state.ui.sheet || state.settings.sheets[0] || 'A',
   color: 'Red',
   team: '',
@@ -890,9 +913,23 @@ function renderLive() {
   }
 }
 
+/** ラウンド選択肢: Round 1〜最大。最大より先のデータや旧形式のラウンド名も選択中なら残す。 */
+function roundOptions() {
+  const list = Array.from({ length: state.settings.maxRounds }, (_, i) => roundLabel(i + 1));
+  if (form.round && !list.includes(form.round)) list.push(form.round);
+  return list;
+}
+
+function renderTitle() {
+  const el = $('#tournamentTitle');
+  const name = (state.settings.tournamentName || '').trim();
+  el.textContent = name;
+  el.hidden = !name;
+}
+
 function renderForm() {
-  $('#datetime').value = form.datetime;
-  $('#round').value = form.round;
+  renderTitle();
+  $('#round').replaceChildren(...roundOptions().map((r) => h('option', { value: r, selected: r === form.round }, r)));
   $('#team').value = form.team;
   for (const i of THROWS) {
     for (const k of ['v', 'a', 'b']) $(`#${k}${i}`).value = form[`${k}${i}`];
@@ -904,10 +941,6 @@ function renderForm() {
   const sheets = sheetsFor(form.round.trim());
   if (!sheets.includes(form.sheet)) sheets.push(form.sheet);
   $('#sheetButtons').replaceChildren(...sheets.map((s) => h('button', { type: 'button', 'data-value': s }, s)));
-
-  // ラウンドチップ
-  $('#roundChips').replaceChildren(...rounds().slice(0, 6).map((r) =>
-    h('button', { type: 'button', onclick: () => { form.round = r; renderAll(); } }, r)));
 
   syncPressed();
 }
@@ -977,6 +1010,8 @@ function renderAdmin() {
     }, `${s} ✕`)));
   $('#clientId').value = state.settings.clientId || '';
   $('#radius').value = String(state.settings.radius);
+  $('#tournamentName').value = state.settings.tournamentName || '';
+  $('#maxRounds').value = String(state.settings.maxRounds);
   const list = rounds();
   $('#deleteRound').replaceChildren(...(list.length ? list : ['']).map((r) => h('option', { value: r }, r || '（データなし）')));
 }
@@ -1064,8 +1099,7 @@ function readThrow(i) {
 function submitForm(ev) {
   ev.preventDefault();
   const round = form.round.trim();
-  if (!form.datetime) return showError('日時を入力してください');
-  if (!round) return showError('ラウンドを入力してください');
+  if (!round) return showError('ラウンドを選択してください');
   if (!form.sheet) return showError('シートを選択してください');
 
   const throws = [];
@@ -1077,7 +1111,8 @@ function submitForm(ev) {
 
   const entry = {
     id: form.editingId || uid(),
-    datetime: form.datetime, round, sheet: form.sheet, color: form.color,
+    // 日時は画面に出さず、新規は確定時刻、編集は元の日時を保持する
+    datetime: form.editingId ? form.datetime : nowLocal(), round, sheet: form.sheet, color: form.color,
     team: form.team.trim(), throws,
   };
 
@@ -1138,6 +1173,27 @@ function changeRadius(ev) {
   persist();
   syncPressed();
   toast('保存しました（既に入力済みの値は再計算されません）');
+}
+
+function changeTournamentName(ev) {
+  state.settings.tournamentName = ev.target.value.trim();
+  persist();
+  renderTitle();
+  toast('保存しました');
+}
+
+function changeMaxRounds(ev) {
+  const raw = ev.target.value.normalize('NFKC').trim();
+  const n = Number(raw);
+  if (!/^\d+$/.test(raw) || n < 1 || n > MAX_ROUNDS_LIMIT) {
+    toast(`ラウンド数は 1〜${MAX_ROUNDS_LIMIT} の整数で入力してください`);
+    ev.target.value = String(state.settings.maxRounds);
+    return;
+  }
+  state.settings.maxRounds = n;
+  persist();
+  renderAll();
+  toast('保存しました');
 }
 
 function deleteRound() {
@@ -1243,8 +1299,7 @@ function bind() {
     $(`#${key}`).value = b.dataset.set;
   }));
 
-  $('#datetime').addEventListener('input', (e) => { form.datetime = e.target.value; });
-  $('#round').addEventListener('input', (e) => { form.round = e.target.value; renderLive(); });
+  $('#round').addEventListener('change', (e) => { form.round = e.target.value; renderAll(); });
   $('#team').addEventListener('input', (e) => { form.team = e.target.value; });
   for (const i of THROWS) {
     for (const k of ['v', 'a', 'b']) {
@@ -1261,6 +1316,8 @@ function bind() {
   $('#addSheet').addEventListener('click', addSheet);
   $('#newSheet').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addSheet(); } });
   $('#radius').addEventListener('change', changeRadius);
+  $('#tournamentName').addEventListener('change', changeTournamentName);
+  $('#maxRounds').addEventListener('change', changeMaxRounds);
   $('#clientId').addEventListener('change', (e) => { state.settings.clientId = e.target.value.trim(); persist(); toast('保存しました'); });
   $('#deleteRoundBtn').addEventListener('click', deleteRound);
   $('#deleteAllBtn').addEventListener('click', deleteAll);
